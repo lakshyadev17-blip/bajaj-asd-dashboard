@@ -1,0 +1,875 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Bajaj Auto • ASD Performance Dashboard</title>
+  <!-- PapaParse for robust CSV parsing -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/PapaParse/5.4.1/papaparse.min.js"></script>
+  <!-- Chart.js for clean mobile charts -->
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+  <style>
+    :root {
+      --primary: #003399;       /* Bajaj Corporate Deep Blue */
+      --primary-light: #e6eefc;
+      --accent: #0077ff;
+      --bg: #f4f6f9;
+      --card: #ffffff;
+      --text-main: #111827;
+      --text-muted: #6b7280;
+      --border: #e5e7eb;
+      --green: #10b981;
+      --green-bg: #d1fae5;
+      --amber: #f59e0b;
+      --amber-bg: #fef3c7;
+      --red: #ef4444;
+      --red-bg: #fee2e2;
+      --radius: 14px;
+      --shadow: 0 2px 10px rgba(0, 0, 0, 0.04);
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    }
+
+    body {
+      background-color: var(--bg);
+      color: var(--text-main);
+      padding-bottom: 32px;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    /* Sticky Top Header */
+    header {
+      background: linear-gradient(135deg, #002266 0%, #0044cc 100%);
+      color: #ffffff;
+      padding: 16px;
+      position: sticky;
+      top: 0;
+      z-index: 100;
+      box-shadow: 0 4px 12px rgba(0, 34, 102, 0.15);
+    }
+
+    .header-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 12px;
+    }
+
+    .brand-title {
+      font-size: 16px;
+      font-weight: 700;
+      letter-spacing: 0.3px;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .live-badge {
+      background: rgba(16, 185, 129, 0.2);
+      color: #6ee7b7;
+      border: 1px solid rgba(16, 185, 129, 0.4);
+      font-size: 11px;
+      font-weight: 600;
+      padding: 2px 8px;
+      border-radius: 99px;
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+    }
+
+    .live-dot {
+      width: 6px;
+      height: 6px;
+      background-color: #10b981;
+      border-radius: 50%;
+      animation: pulse 1.8s infinite;
+    }
+
+    @keyframes pulse {
+      0% { opacity: 1; transform: scale(1); }
+      50% { opacity: 0.4; transform: scale(1.3); }
+      100% { opacity: 1; transform: scale(1); }
+    }
+
+    /* Selector Row */
+    .selector-group {
+      display: flex;
+      gap: 8px;
+    }
+
+    select {
+      flex: 1;
+      background: #ffffff;
+      color: var(--text-main);
+      border: none;
+      border-radius: 10px;
+      padding: 10px 12px;
+      font-size: 14px;
+      font-weight: 600;
+      outline: none;
+      box-shadow: 0 2px 6px rgba(0,0,0,0.1);
+      appearance: none;
+      background-image: url("data:image/svg+xml;charset=UTF-8,%3csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23003399' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'%3e%3cpolyline points='6 9 12 15 18 9'%3e%3c/polyline%3e%3c/svg%3e");
+      background-repeat: no-repeat;
+      background-position: right 10px center;
+      background-size: 16px;
+      padding-right: 32px;
+    }
+
+    .share-btn {
+      background: rgba(255, 255, 255, 0.16);
+      color: #ffffff;
+      border: 1px solid rgba(255, 255, 255, 0.3);
+      border-radius: 10px;
+      padding: 0 12px;
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      gap: 5px;
+      white-space: nowrap;
+      transition: background 0.2s;
+    }
+
+    .share-btn:active {
+      background: rgba(255, 255, 255, 0.28);
+    }
+
+    /* Container */
+    .container {
+      max-width: 720px;
+      margin: 0 auto;
+      padding: 16px;
+    }
+
+    /* ASD Profile Banner */
+    .profile-card {
+      background: var(--card);
+      border-radius: var(--radius);
+      padding: 14px 16px;
+      margin-bottom: 14px;
+      box-shadow: var(--shadow);
+      border-left: 4px solid var(--primary);
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+
+    .profile-name {
+      font-size: 17px;
+      font-weight: 700;
+      color: var(--text-main);
+    }
+
+    .profile-meta {
+      font-size: 12px;
+      color: var(--text-muted);
+      margin-top: 2px;
+    }
+
+    .status-pill {
+      font-size: 12px;
+      font-weight: 700;
+      padding: 4px 10px;
+      border-radius: 99px;
+    }
+
+    /* KPI Grid */
+    .kpi-grid {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 12px;
+      margin-bottom: 16px;
+    }
+
+    .kpi-card {
+      background: var(--card);
+      border-radius: var(--radius);
+      padding: 14px;
+      box-shadow: var(--shadow);
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+    }
+
+    .kpi-label {
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--text-muted);
+      text-transform: uppercase;
+      letter-spacing: 0.4px;
+    }
+
+    .kpi-value {
+      font-size: 24px;
+      font-weight: 800;
+      color: var(--text-main);
+      margin: 6px 0 4px;
+    }
+
+    .kpi-sub {
+      font-size: 12px;
+      font-weight: 600;
+      display: flex;
+      align-items: center;
+      gap: 4px;
+    }
+
+    .pos { color: var(--green); }
+    .neg { color: var(--red); }
+    .neu { color: var(--text-muted); }
+
+    /* Progress Bar Card */
+    .section-card {
+      background: var(--card);
+      border-radius: var(--radius);
+      padding: 16px;
+      margin-bottom: 16px;
+      box-shadow: var(--shadow);
+    }
+
+    .section-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 12px;
+    }
+
+    .section-title {
+      font-size: 15px;
+      font-weight: 700;
+      color: var(--text-main);
+    }
+
+    .progress-track {
+      width: 100%;
+      height: 12px;
+      background: #e5e7eb;
+      border-radius: 99px;
+      overflow: hidden;
+      margin: 8px 0;
+    }
+
+    .progress-fill {
+      height: 100%;
+      background: linear-gradient(90deg, #0044cc, #0099ff);
+      border-radius: 99px;
+      transition: width 0.5s ease;
+    }
+
+    .progress-stats {
+      display: flex;
+      justify-content: space-between;
+      font-size: 12px;
+      color: var(--text-muted);
+      font-weight: 600;
+    }
+
+    /* Chart Container */
+    .chart-wrap {
+      position: relative;
+      height: 220px;
+      width: 100%;
+    }
+
+    /* Segment Table */
+    .table-wrap {
+      overflow-x: auto;
+    }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 13px;
+    }
+
+    th {
+      text-align: left;
+      padding: 10px 8px;
+      color: var(--text-muted);
+      font-weight: 600;
+      border-bottom: 1px solid var(--border);
+      font-size: 11px;
+      text-transform: uppercase;
+    }
+
+    td {
+      padding: 10px 8px;
+      border-bottom: 1px solid var(--border);
+      font-weight: 600;
+    }
+
+    tr:last-child td {
+      border-bottom: none;
+    }
+
+    .num {
+      text-align: right;
+    }
+
+    /* Footer / Sync Info */
+    .footer-note {
+      text-align: center;
+      font-size: 11px;
+      color: var(--text-muted);
+      margin-top: 8px;
+    }
+
+    /* Loading & Error States */
+    .banner-msg {
+      background: #fffbeb;
+      border: 1px solid #fcd34d;
+      color: #92400e;
+      padding: 10px 12px;
+      border-radius: 10px;
+      font-size: 12px;
+      margin-bottom: 14px;
+      display: none;
+    }
+
+    .toast {
+      position: fixed;
+      bottom: 20px;
+      left: 50%;
+      transform: translateX(-50%);
+      background: #111827;
+      color: #fff;
+      padding: 10px 18px;
+      border-radius: 99px;
+      font-size: 13px;
+      font-weight: 600;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.25s;
+      z-index: 200;
+      box-shadow: 0 4px 12px rgba(0,0,0,0.2);
+    }
+
+    .toast.show {
+      opacity: 1;
+    }
+  </style>
+</head>
+<body>
+
+  <header>
+    <div class="header-top">
+      <div class="brand-title">
+        <span>BAJAJ AUTO • ASD TRACKER</span>
+      </div>
+      <div class="live-badge" id="syncBadge">
+        <span class="live-dot"></span>
+        <span id="syncText">CONNECTING...</span>
+      </div>
+    </div>
+
+    <div class="selector-group">
+      <select id="asdSelect" aria-label="Select Authorized Sub-Dealer">
+        <option value="">Loading ASDs...</option>
+      </select>
+      <button class="share-btn" id="copyLinkBtn" title="Copy direct link for this ASD">
+        🔗 Copy Link
+      </button>
+    </div>
+  </header>
+
+  <div class="container">
+    <div class="banner-msg" id="demoBanner"></div>
+
+    <!-- ASD Identity Card -->
+    <div class="profile-card">
+      <div>
+        <div class="profile-name" id="asdTitle">—</div>
+        <div class="profile-meta" id="asdSubMeta">Dealer: — • Town: — • Code: —</div>
+      </div>
+      <span class="status-pill" id="perfBadge">—</span>
+    </div>
+
+    <!-- Primary KPIs -->
+    <div class="kpi-grid">
+      <div class="kpi-card">
+        <div class="kpi-label">MTD Retail (TY)</div>
+        <div class="kpi-value" id="kpiRetailTY">0</div>
+        <div class="kpi-sub" id="kpiRetailGr">LY: 0 (0%)</div>
+      </div>
+
+      <div class="kpi-card">
+        <div class="kpi-label">Monthly Target</div>
+        <div class="kpi-value" id="kpiTarget">0</div>
+        <div class="kpi-sub neu" id="kpiBalance">Balance: 0</div>
+      </div>
+
+      <div class="kpi-card">
+        <div class="kpi-label">Current Stock</div>
+        <div class="kpi-value" id="kpiStock">0</div>
+        <div class="kpi-sub neu" id="kpiStockDays">Stock Cover: —</div>
+      </div>
+
+      <div class="kpi-card">
+        <div class="kpi-label">M3 + Sports Share</div>
+        <div class="kpi-value" id="kpiPremiumShare">0%</div>
+        <div class="kpi-sub neu" id="kpiPremiumUnits">0 / 0 units</div>
+      </div>
+    </div>
+
+    <!-- Target Achievement Bar -->
+    <div class="section-card">
+      <div class="section-header">
+        <span class="section-title">Monthly Plan Achievement (FY 2026-27)</span>
+        <span class="section-title" id="achPctText" style="color: var(--primary);">0%</span>
+      </div>
+      <div class="progress-track">
+        <div class="progress-fill" id="achProgressFill" style="width: 0%;"></div>
+      </div>
+      <div class="progress-stats">
+        <span id="achLeftLabel">Achieved: 0</span>
+        <span id="achRightLabel">Target: 0</span>
+      </div>
+    </div>
+
+    <!-- Segment Comparison Chart -->
+    <div class="section-card">
+      <div class="section-header">
+        <span class="section-title">Segment Retail: Last Year vs This Year</span>
+      </div>
+      <div class="chart-wrap">
+        <canvas id="segmentChart"></canvas>
+      </div>
+    </div>
+
+    <!-- Segment Breakdown Table -->
+    <div class="section-card">
+      <div class="section-header">
+        <span class="section-title">Segment-Wise Scorecard</span>
+      </div>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>Segment</th>
+              <th class="num">LY</th>
+              <th class="num">TY</th>
+              <th class="num">Growth</th>
+            </tr>
+          </thead>
+          <tbody id="segmentTableBody">
+            <!-- Populated dynamically -->
+          </tbody>
+        </table>
+      </div>
+    </div>
+
+    <div class="footer-note" id="lastUpdatedNote">
+      Synced from Google Sheets • Auto-updates whenever master sheet changes
+    </div>
+  </div>
+
+  <div class="toast" id="toast">Direct ASD link copied to clipboard!</div>
+
+  <script>
+    /**
+     * ============================================================================
+     * LIVE PUBLISHED GOOGLE SHEET CSV URL (PRE-CONFIGURED)
+     * ============================================================================
+     */
+    const GOOGLE_SHEET_CSV_URL = "https://docs.google.com/spreadsheets/d/e/2PACX-1vQZ18FvWdZNBdrEDu22WFR0DZc3XExJSoMvPBx2gSPQqKQFXfur3u-K5uP-2Mzep064DQP3svRPHZeL/pub?gid=0&single=true&output=csv";
+
+    /**
+     * Offline fallback data in case mobile device loses network connectivity
+     */
+    const FALLBACK_DATA = [
+      {
+        asd_code: "28127",
+        asd_name: "BHUSHAN AUTOCRAFT",
+        main_dealer: "MAYUR AUTO PVT.LTD-10210",
+        town: "Ballupur",
+        target: 32,
+        ty_total: 26,
+        ly_total: 13,
+        stock: 15,
+        ly_m1: 1, ly_m3: 5, ly_s1: 7, ly_s2: 0,
+        ty_m1: 4, ty_m3: 8, ty_s1: 14, ty_s2: 0
+      },
+      {
+        asd_code: "67520",
+        asd_name: "GALAXY MOTOR",
+        main_dealer: "MAYUR AUTO PVT.LTD-10210",
+        town: "Selaqui",
+        target: 140,
+        ty_total: 123,
+        ly_total: 78,
+        stock: 53,
+        ly_m1: 16, ly_m3: 37, ly_s1: 23, ly_s2: 2,
+        ty_m1: 14, ty_m3: 38, ty_s1: 48, ty_s2: 23
+      },
+      {
+        asd_code: "29638",
+        asd_name: "SHYAM MOHAN AUTO",
+        main_dealer: "MAYUR AUTO PVT.LTD-10210",
+        town: "Rudraprayag",
+        target: 30,
+        ty_total: 27,
+        ly_total: 14,
+        stock: 17,
+        ly_m1: 0, ly_m3: 2, ly_s1: 12, ly_s2: 0,
+        ty_m1: 0, ty_m3: 4, ty_s1: 21, ty_s2: 2
+      },
+      {
+        asd_code: "69147",
+        asd_name: "INDIAN AUTOMOBILES",
+        main_dealer: "PUSHPAK AUTOMOBILE-13135",
+        town: "Bhagwanpur",
+        target: 75,
+        ty_total: 68,
+        ly_total: 42,
+        stock: 43,
+        ly_m1: 18, ly_m3: 16, ly_s1: 8, ly_s2: 0,
+        ty_m1: 23, ty_m3: 31, ty_s1: 14, ty_s2: 0
+      },
+      {
+        asd_code: "69210",
+        asd_name: "M/S SHAKIR AUTOMOBILES",
+        main_dealer: "PUSHPAK AUTOMOBILE-13135",
+        town: "Sultanpur",
+        target: 125,
+        ty_total: 112,
+        ly_total: 161,
+        stock: 49,
+        ly_m1: 67, ly_m3: 66, ly_s1: 27, ly_s2: 1,
+        ty_m1: 51, ty_m3: 45, ty_s1: 16, ty_s2: 0
+      },
+      {
+        asd_code: "26362",
+        asd_name: "SINGH AUTO",
+        main_dealer: "PUSHPAK AUTOMOBILE-13135",
+        town: "Laksar",
+        target: 70,
+        ty_total: 57,
+        ly_total: 98,
+        stock: 54,
+        ly_m1: 47, ly_m3: 39, ly_s1: 12, ly_s2: 0,
+        ty_m1: 23, ty_m3: 21, ty_s1: 12, ty_s2: 1
+      }
+    ];
+
+    let allAsdRows = [];
+    let segmentChartInstance = null;
+
+    // Helper: Safely parse numeric values from CSV strings (strips commas, %, spaces)
+    function toNum(val) {
+      if (val === null || val === undefined || val === "") return 0;
+      const cleaned = String(val).replace(/[,%\s]/g, "");
+      const num = parseFloat(cleaned);
+      return isNaN(num) ? 0 : num;
+    }
+
+    // Helper: Normalize column headers from Google Sheets
+    function normalizeRow(raw) {
+      const getVal = (keys) => {
+        for (const k of keys) {
+          const foundKey = Object.keys(raw).find(
+            (rk) => rk.trim().toLowerCase() === k.toLowerCase()
+          );
+          if (foundKey !== undefined && raw[foundKey] !== "") {
+            return raw[foundKey];
+          }
+        }
+        return "";
+      };
+
+      const rawName = String(getVal(["ASD Name", "Branch/ASD Name", "asd_name", "Sub Dealer", "Name"])).trim();
+      const codeMatch = rawName.match(/\((\d+)\)/);
+      const explicitCode = String(getVal(["ASD Code", "asd_code", "Code", "ID"])).trim();
+      const asdCode = explicitCode || (codeMatch ? codeMatch[1] : rawName.replace(/[^a-zA-Z0-9]/g, "").toUpperCase());
+      const cleanName = rawName.replace(/\(\d+\)/, "").trim();
+
+      const tyM1 = toNum(getVal(["TY_M1", "M1_TY", "M1"]));
+      const tyM3 = toNum(getVal(["TY_M3", "M3_TY", "M3"]));
+      const tyS1 = toNum(getVal(["TY_S1", "S1_TY", "S1"]));
+      const tyS2 = toNum(getVal(["TY_S2", "S2_TY", "S2"]));
+
+      const lyM1 = toNum(getVal(["LY_M1", "M1_LY"]));
+      const lyM3 = toNum(getVal(["LY_M3", "M3_LY"]));
+      const lyS1 = toNum(getVal(["LY_S1", "S1_LY"]));
+      const lyS2 = toNum(getVal(["LY_S2", "S2_LY"]));
+
+      const tyTotal = toNum(getVal(["TY_Total", "Total_TY", "This Year", "TY Retail", "Total"])) || (tyM1 + tyM3 + tyS1 + tyS2);
+      const lyTotal = toNum(getVal(["LY_Total", "Total_LY", "Last Year", "LY Retail"])) || (lyM1 + lyM3 + lyS1 + lyS2);
+
+      return {
+        asd_code: asdCode,
+        asd_name: cleanName || "Unnamed ASD",
+        main_dealer: String(getVal(["Main Dealer", "Dealer", "main_dealer"])).trim() || "Main Dealership",
+        town: String(getVal(["Town", "Location", "City", "town"])).trim() || "—",
+        target: toNum(getVal(["Target", "Monthly Plan", "Plan", "target", "OND Plan"])),
+        ty_total: tyTotal,
+        ly_total: lyTotal,
+        stock: toNum(getVal(["Stock", "Closing Stock", "stock"])),
+        ly_m1: lyM1, ly_m3: lyM3, ly_s1: lyS1, ly_s2: lyS2,
+        ty_m1: tyM1, ty_m3: tyM3, ty_s1: tyS1, ty_s2: tyS2
+      };
+    }
+
+    // Read URL Parameter (?asd=28127 or ?asd=GALAXY)
+    function getUrlAsdParam() {
+      const params = new URLSearchParams(window.location.search);
+      return (params.get("asd") || "").trim();
+    }
+
+    // Update URL parameter cleanly without reloading the page
+    function setUrlAsdParam(code) {
+      const url = new URL(window.location);
+      url.searchParams.set("asd", code);
+      window.history.replaceState({}, "", url);
+    }
+
+    // Populate dropdown and select matching ASD from URL param
+    function initSelector(rows) {
+      const select = document.getElementById("asdSelect");
+      select.innerHTML = "";
+
+      rows.forEach((row) => {
+        const opt = document.createElement("option");
+        opt.value = row.asd_code;
+        opt.textContent = `${row.asd_name} (${row.town})`;
+        select.appendChild(opt);
+      });
+
+      const requestedParam = getUrlAsdParam().toLowerCase();
+      let matched = null;
+
+      if (requestedParam) {
+        matched = rows.find(
+          (r) =>
+            r.asd_code.toLowerCase() === requestedParam ||
+            r.asd_name.toLowerCase().includes(requestedParam)
+        );
+      }
+
+      const activeRow = matched || rows[0];
+      if (activeRow) {
+        select.value = activeRow.asd_code;
+        setUrlAsdParam(activeRow.asd_code);
+        renderDashboard(activeRow);
+      }
+
+      select.addEventListener("change", (e) => {
+        const selected = rows.find((r) => r.asd_code === e.target.value);
+        if (selected) {
+          setUrlAsdParam(selected.asd_code);
+          renderDashboard(selected);
+        }
+      });
+    }
+
+    // Render KPIs, Progress Bar, Chart, and Segment Table for the selected ASD
+    function renderDashboard(asd) {
+      document.title = `${asd.asd_name} • Bajaj ASD Dashboard`;
+      document.getElementById("asdTitle").textContent = asd.asd_name;
+      document.getElementById("asdSubMeta").textContent =
+        `Dealer: ${asd.main_dealer} • Town: ${asd.town} • Code: ${asd.asd_code}`;
+
+      // Growth calculation
+      const grPct = asd.ly_total > 0
+        ? Math.round(((asd.ty_total - asd.ly_total) / asd.ly_total) * 100)
+        : (asd.ty_total > 0 ? 100 : 0);
+
+      const grSign = grPct > 0 ? "+" : "";
+      const grClass = grPct > 0 ? "pos" : (grPct < 0 ? "neg" : "neu");
+
+      // Performance Badge
+      const achPct = asd.target > 0 ? Math.round((asd.ty_total / asd.target) * 100) : 0;
+      const perfBadge = document.getElementById("perfBadge");
+      if (asd.target === 0 && asd.ty_total === 0) {
+        perfBadge.textContent = "AWAITING DATA";
+        perfBadge.style.background = "#e5e7eb";
+        perfBadge.style.color = "#374151";
+      } else if (achPct >= 90 || grPct >= 15) {
+        perfBadge.textContent = "ON TRACK";
+        perfBadge.style.background = "var(--green-bg)";
+        perfBadge.style.color = "#065f46";
+      } else if (achPct >= 65 || grPct >= 0) {
+        perfBadge.textContent = "MODERATE";
+        perfBadge.style.background = "var(--amber-bg)";
+        perfBadge.style.color = "#92400e";
+      } else {
+        perfBadge.textContent = "NEEDS FOCUS";
+        perfBadge.style.background = "var(--red-bg)";
+        perfBadge.style.color = "#991b1b";
+      }
+
+      // KPI 1: Retail
+      document.getElementById("kpiRetailTY").textContent = asd.ty_total.toLocaleString();
+      const kpiGrEl = document.getElementById("kpiRetailGr");
+      kpiGrEl.className = `kpi-sub ${grClass}`;
+      kpiGrEl.textContent = `LY: ${asd.ly_total} (${grSign}${grPct}%)`;
+
+      // KPI 2: Target
+      document.getElementById("kpiTarget").textContent = asd.target.toLocaleString();
+      const balance = Math.max(0, asd.target - asd.ty_total);
+      document.getElementById("kpiBalance").textContent =
+        asd.target === 0 ? "No target set yet" : (balance === 0 ? "Target Achieved!" : `Balance: ${balance} units`);
+
+      // KPI 3: Stock & Days Cover (based on 30-day run rate)
+      document.getElementById("kpiStock").textContent = asd.stock.toLocaleString();
+      const dailyRate = asd.ty_total > 0 ? asd.ty_total / 30 : 0;
+      const stockDays = dailyRate > 0 ? Math.round(asd.stock / dailyRate) : 0;
+      document.getElementById("kpiStockDays").textContent =
+        dailyRate > 0 ? `~${stockDays} days cover` : "No TY retail yet";
+
+      // KPI 4: M3 + Sports Share
+      const premUnits = asd.ty_m3 + asd.ty_s1 + asd.ty_s2;
+      const premShare = asd.ty_total > 0 ? Math.round((premUnits / asd.ty_total) * 100) : 0;
+      document.getElementById("kpiPremiumShare").textContent = `${premShare}%`;
+      document.getElementById("kpiPremiumUnits").textContent = `${premUnits} / ${asd.ty_total} units`;
+
+      // Progress Bar
+      const cappedPct = Math.min(100, achPct);
+      document.getElementById("achPctText").textContent = `${achPct}%`;
+      document.getElementById("achProgressFill").style.width = `${cappedPct}%`;
+      document.getElementById("achLeftLabel").textContent = `Achieved: ${asd.ty_total}`;
+      document.getElementById("achRightLabel").textContent = `Target: ${asd.target}`;
+
+      // Segment Data
+      const segments = [
+        { name: "M1 (Commuter 100cc)", ly: asd.ly_m1, ty: asd.ty_m1 },
+        { name: "M3 (125cc Segment)", ly: asd.ly_m3, ty: asd.ty_m3 },
+        { name: "S1 (Pulsar 150-220)", ly: asd.ly_s1, ty: asd.ty_s1 },
+        { name: "S2 (Dominar / NS400)", ly: asd.ly_s2, ty: asd.ty_s2 }
+      ];
+
+      // Update Table
+      const tbody = document.getElementById("segmentTableBody");
+      tbody.innerHTML = "";
+      segments.forEach((seg) => {
+        const sGr = seg.ly > 0
+          ? Math.round(((seg.ty - seg.ly) / seg.ly) * 100)
+          : (seg.ty > 0 ? 100 : 0);
+        const sClass = sGr > 0 ? "pos" : (sGr < 0 ? "neg" : "neu");
+        const sSign = sGr > 0 ? "+" : "";
+
+        const tr = document.createElement("tr");
+        tr.innerHTML = `
+          <td>${seg.name}</td>
+          <td class="num">${seg.ly}</td>
+          <td class="num">${seg.ty}</td>
+          <td class="num ${sClass}">${sSign}${sGr}%</td>
+        `;
+        tbody.appendChild(tr);
+      });
+
+      // Update Chart
+      renderChart(segments);
+    }
+
+    function renderChart(segments) {
+      const ctx = document.getElementById("segmentChart").getContext("2d");
+      if (segmentChartInstance) {
+        segmentChartInstance.destroy();
+      }
+
+      segmentChartInstance = new Chart(ctx, {
+        type: "bar",
+        data: {
+          labels: ["M1", "M3", "S1", "S2"],
+          datasets: [
+            {
+              label: "Last Year",
+              data: segments.map((s) => s.ly),
+              backgroundColor: "#cbd5e1",
+              borderRadius: 6
+            },
+            {
+              label: "This Year",
+              data: segments.map((s) => s.ty),
+              backgroundColor: "#0044cc",
+              borderRadius: 6
+            }
+          ]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          plugins: {
+            legend: {
+              position: "top",
+              labels: { boxWidth: 12, font: { size: 12, weight: "600" } }
+            }
+          },
+          scales: {
+            y: {
+              beginAtZero: true,
+              grid: { color: "#f1f5f9" },
+              ticks: { font: { size: 11 } }
+            },
+            x: {
+              grid: { display: false },
+              ticks: { font: { size: 12, weight: "600" } }
+            }
+          }
+        }
+      });
+    }
+
+    // Copy One-Click Shareable URL for current ASD
+    document.getElementById("copyLinkBtn").addEventListener("click", () => {
+      const shareUrl = window.location.href;
+      navigator.clipboard.writeText(shareUrl).then(() => {
+        const toast = document.getElementById("toast");
+        toast.classList.add("show");
+        setTimeout(() => toast.classList.remove("show"), 2400);
+      });
+    });
+
+    // Load Live CSV from Google Sheets
+    function loadSheetData() {
+      const banner = document.getElementById("demoBanner");
+      const syncText = document.getElementById("syncText");
+
+      // Cache-busting timestamp ensures mobile browsers always fetch the latest CSV
+      const liveUrl = `${GOOGLE_SHEET_CSV_URL}${GOOGLE_SHEET_CSV_URL.includes("?") ? "&" : "?"}t=${Date.now()}`;
+
+      Papa.parse(liveUrl, {
+        download: true,
+        header: true,
+        skipEmptyLines: true,
+        complete: function (results) {
+          const parsed = results.data
+            .map(normalizeRow)
+            .filter((r) => r.asd_name && r.asd_name.toLowerCase() !== "total" && r.asd_name !== "Unnamed ASD");
+
+          if (parsed.length > 0) {
+            allAsdRows = parsed;
+            syncText.textContent = "LIVE SYNCED";
+            document.getElementById("lastUpdatedNote").textContent =
+              `Synced live from Google Sheets (${parsed.length} ASDs) • Refreshed: ${new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}`;
+            initSelector(allAsdRows);
+          } else {
+            throw new Error("No valid ASD rows found in CSV.");
+          }
+        },
+        error: function (err) {
+          console.error("CSV Load Error:", err);
+          banner.style.display = "block";
+          banner.innerHTML =
+            "<strong>Sync Warning:</strong> Could not fetch live CSV (check internet connection). Showing offline fallback data.";
+          syncText.textContent = "OFFLINE";
+          allAsdRows = FALLBACK_DATA;
+          initSelector(allAsdRows);
+        }
+      });
+    }
+
+    // Boot
+    loadSheetData();
+  </script>
+</body>
+</html>
