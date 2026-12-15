@@ -1,0 +1,1668 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Bajaj Auto — Daily ASD &amp; Vahan Live Tracker (FY 2026-27)</title>
+
+  <!-- Typography: Inter -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+
+  <!-- Chart.js, SheetJS (XLSX), and PapaParse (CSV) -->
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+  <script src="https://cdn.sheetjs.com/xlsx-0.20.2/package/dist/xlsx.full.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/papaparse@5.4.1/papaparse.min.js"></script>
+
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'system-ui', '-apple-system', 'BlinkMacSystemFont', 'Segoe UI', 'Roboto', 'sans-serif']
+          },
+          colors: {
+            bajaj: {
+              navy: '#003366',
+              dark: '#071B30',
+              blue: '#0066CC',
+              sky: '#E8F2FC',
+              teal: '#0F766E'
+            }
+          },
+          boxShadow: {
+            card: '0 1px 2px 0 rgba(15, 23, 42, 0.04), 0 6px 18px -4px rgba(15, 23, 42, 0.06)',
+            elevated: '0 10px 25px -5px rgba(0, 51, 102, 0.14), 0 4px 10px -2px rgba(15, 23, 42, 0.06)'
+          }
+        }
+      }
+    };
+  </script>
+
+  <style>
+    /* Crisp retina typography & tabular alignment for numbers */
+    body {
+      font-family: 'Inter', system-ui, -apple-system, sans-serif;
+      -webkit-font-smoothing: antialiased;
+      -moz-osx-font-smoothing: grayscale;
+    }
+    .tabular-nums {
+      font-variant-numeric: tabular-nums;
+    }
+    /* Custom subtle scrollbar for wide analytical tables */
+    ::-webkit-scrollbar {
+      height: 7px;
+      width: 7px;
+    }
+    ::-webkit-scrollbar-track {
+      background: #f1f5f9;
+      border-radius: 9999px;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: #cbd5e1;
+      border-radius: 9999px;
+    }
+    ::-webkit-scrollbar-thumb:hover {
+      background: #94a3b8;
+    }
+  </style>
+</head>
+<body class="bg-slate-50 text-slate-900 min-h-screen flex flex-col selection:bg-bajaj-blue selection:text-white">
+
+  <!-- Toast Notification Container (No alert() or confirm() used anywhere) -->
+  <div id="toastStack" class="fixed bottom-4 right-4 z-50 flex flex-col gap-2.5 max-w-sm w-full pointer-events-none px-4 sm:px-0"></div>
+
+  <!-- Top Executive Header -->
+  <header class="bg-gradient-to-r from-bajaj-dark via-bajaj-navy to-bajaj-blue text-white sticky top-0 z-30 shadow-md border-b border-white/10">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-3.5">
+      <div class="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-3.5">
+        <!-- Brand & Role Context -->
+        <div class="flex items-start sm:items-center gap-3.5 min-w-0">
+          <div class="w-10 h-10 rounded-xl bg-white/15 border border-white/25 flex items-center justify-center shrink-0 shadow-inner">
+            <svg class="w-5 h-5 text-white" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M13 10V3L4 14h7v7l9-11h-7z" />
+            </svg>
+          </div>
+          <div class="min-w-0">
+            <div class="flex flex-wrap items-center gap-2">
+              <h1 id="headerTitle" class="text-base sm:text-xl font-extrabold tracking-tight text-white truncate">
+                Bajaj Auto — Daily ASD Live Tracker
+              </h1>
+              <span id="roleBadge" class="inline-flex items-center px-2.5 py-0.5 rounded-full text-[11px] font-bold tracking-wide bg-emerald-400/20 text-emerald-200 border border-emerald-300/35">
+                ADMIN VIEW
+              </span>
+              <span id="syncStatusPill" class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-white/10 text-sky-100 border border-white/15">
+                <span class="w-1.5 h-1.5 rounded-full bg-emerald-400"></span>
+                <span>FY 2026-27 Live Ready</span>
+              </span>
+            </div>
+            <p id="headerSubtitle" class="text-xs text-sky-200 mt-0.5 truncate">
+              Mayur Auto Pvt. Ltd. (10210) &amp; Pushpak Automobile (13135) • A–AH Live Feed &amp; Vahan Analytics
+            </p>
+          </div>
+        </div>
+
+        <!-- Action Controls: Upload, Sync, Feed & Links -->
+        <div class="flex flex-wrap items-center gap-2 shrink-0">
+          <label id="uploadLabelBtn" for="workbookUploadInput" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold bg-emerald-500 hover:bg-emerald-600 text-white shadow-sm transition cursor-pointer">
+            <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12" />
+            </svg>
+            <span>Upload Excel/CSV</span>
+          </label>
+          <input type="file" id="workbookUploadInput" accept=".xlsx,.xls,.csv" class="hidden" onchange="handleWorkbookUpload(event)" />
+
+          <button id="syncNowBtn" onclick="syncAllLiveSources(true)" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold bg-white/15 hover:bg-white/25 text-white border border-white/20 transition cursor-pointer">
+            <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />
+            </svg>
+            <span>Sync Sheet</span>
+          </button>
+
+          <button id="feedDrawerBtn" onclick="toggleFeedDrawer()" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold bg-white text-bajaj-navy hover:bg-sky-50 shadow-sm transition cursor-pointer">
+            <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M13.828 10.172a4 4 0 00-5.656 0l-4 4a4 4 0 105.656 5.656l1.102-1.101m-.758-4.899a4 4 0 005.656 0l4-4a4 4 0 00-5.656-5.656l-1.1 1.1" />
+            </svg>
+            <span>Feed &amp; Links</span>
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Primary Section Tab Bar: ASD Live Feed vs Vahan ICE & EV -->
+    <div id="sectionTabBar" class="bg-bajaj-dark/75 border-t border-white/15">
+      <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-2 flex flex-wrap items-center justify-between gap-2">
+        <div class="inline-flex items-center gap-1.5 bg-white/10 p-1 rounded-xl" role="tablist">
+          <button id="tabBtnAsd" onclick="switchPrimaryTab('asd')" class="px-3.5 py-1.5 rounded-lg text-xs font-bold bg-white text-bajaj-navy shadow-sm transition cursor-pointer">
+            ASD Live Feed (A–AH)
+          </button>
+          <button id="tabBtnVahan" onclick="switchPrimaryTab('vahan')" class="px-3.5 py-1.5 rounded-lg text-xs font-bold text-sky-100 hover:bg-white/10 hover:text-white transition cursor-pointer">
+            Vahan ICE &amp; EV Analytics
+          </button>
+        </div>
+        <div id="activeDateBanner" class="text-[11px] font-medium text-sky-200 hidden sm:block">
+          Live Google Sheet Feed • FY 2026-27
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <!-- Collapsible Feed Config & 1-Click WhatsApp Sharing Drawer -->
+  <section id="feedConfigDrawer" class="hidden bg-white border-b border-slate-200 shadow-elevated">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 space-y-6">
+      <div class="flex items-center justify-between border-b border-slate-100 pb-3">
+        <div>
+          <h2 class="text-base font-extrabold text-bajaj-dark">Live Sheet Feed URLs &amp; 1-Click WhatsApp Sharing Directory</h2>
+          <p class="text-xs text-slate-500 mt-0.5">Configure CSV feed endpoints for `ASD_Live_Feed`, `Vahan ICE`, and `Vahan EV`, or copy role-locked WhatsApp links.</p>
+        </div>
+        <button onclick="toggleFeedDrawer()" class="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100 transition cursor-pointer" aria-label="Close drawer">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
+          </svg>
+        </button>
+      </div>
+
+      <!-- Feed URLs -->
+      <div class="grid grid-cols-1 lg:grid-cols-3 gap-4 bg-slate-50 p-4 rounded-2xl border border-slate-200">
+        <div>
+          <label for="cfgAsdUrl" class="block text-xs font-bold text-slate-700 mb-1">ASD_Live_Feed CSV URL</label>
+          <input type="url" id="cfgAsdUrl" class="w-full px-3 py-2 text-xs bg-white border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-bajaj-blue" />
+        </div>
+        <div>
+          <label for="cfgIceUrl" class="block text-xs font-bold text-slate-700 mb-1">Vahan ICE CSV URL</label>
+          <input type="url" id="cfgIceUrl" class="w-full px-3 py-2 text-xs bg-white border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-bajaj-blue" />
+        </div>
+        <div>
+          <label for="cfgEvUrl" class="block text-xs font-bold text-slate-700 mb-1">Vahan EV CSV URL</label>
+          <input type="url" id="cfgEvUrl" class="w-full px-3 py-2 text-xs bg-white border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-bajaj-blue" />
+        </div>
+        <div class="lg:col-span-3 flex flex-wrap items-center justify-end gap-2 pt-1">
+          <button onclick="resetFeedConfig()" class="px-3.5 py-1.5 rounded-xl text-xs font-semibold bg-white hover:bg-slate-100 text-slate-700 border border-slate-300 transition cursor-pointer">
+            Reset Default URLs
+          </button>
+          <button onclick="saveFeedConfigAndSync()" class="px-4 py-1.5 rounded-xl text-xs font-bold bg-bajaj-blue hover:bg-bajaj-navy text-white shadow-sm transition cursor-pointer">
+            Save &amp; Sync All Feeds
+          </button>
+        </div>
+      </div>
+
+      <!-- Quick Role & Dealer Links -->
+      <div class="grid grid-cols-1 md:grid-cols-3 gap-3">
+        <div class="p-3.5 rounded-xl bg-slate-50 border border-slate-200 flex items-center justify-between gap-2">
+          <div class="min-w-0">
+            <div class="text-xs font-bold text-slate-900">Admin Command Link</div>
+            <div id="adminLinkPreview" class="text-[11px] text-slate-500 truncate">?admin=1</div>
+          </div>
+          <button onclick="copyRoleLink('?admin=1', 'Admin link copied!')" class="px-3 py-1.5 rounded-lg text-xs font-bold bg-bajaj-navy text-white hover:bg-bajaj-blue transition shrink-0 cursor-pointer">
+            Copy WhatsApp
+          </button>
+        </div>
+
+        <div class="p-3.5 rounded-xl bg-slate-50 border border-slate-200 flex items-center justify-between gap-2">
+          <div class="min-w-0">
+            <div class="text-xs font-bold text-slate-900">Mayur Auto (10210)</div>
+            <div id="dealer10210Preview" class="text-[11px] text-slate-500 truncate">?dealer=10210</div>
+          </div>
+          <button onclick="copyRoleLink('?dealer=10210', 'Mayur Auto (10210) WhatsApp link copied!')" class="px-3 py-1.5 rounded-lg text-xs font-bold bg-emerald-600 text-white hover:bg-emerald-700 transition shrink-0 cursor-pointer">
+            Copy WhatsApp
+          </button>
+        </div>
+
+        <div class="p-3.5 rounded-xl bg-slate-50 border border-slate-200 flex items-center justify-between gap-2">
+          <div class="min-w-0">
+            <div class="text-xs font-bold text-slate-900">Pushpak Auto (13135)</div>
+            <div id="dealer13135Preview" class="text-[11px] text-slate-500 truncate">?dealer=13135</div>
+          </div>
+          <button onclick="copyRoleLink('?dealer=13135', 'Pushpak Auto (13135) WhatsApp link copied!')" class="px-3 py-1.5 rounded-lg text-xs font-bold bg-emerald-600 text-white hover:bg-emerald-700 transition shrink-0 cursor-pointer">
+            Copy WhatsApp
+          </button>
+        </div>
+      </div>
+
+      <!-- 21 ASD WhatsApp Shareable Directory Table -->
+      <div class="border border-slate-200 rounded-2xl overflow-hidden">
+        <div class="px-4 py-3 bg-slate-50 border-b border-slate-200 flex items-center justify-between">
+          <span class="text-xs font-extrabold uppercase tracking-wider text-slate-700">21 ASD Direct WhatsApp Share Directory</span>
+          <span id="shareCountLabel" class="text-xs font-semibold text-slate-500">21 ASDs</span>
+        </div>
+        <div class="overflow-x-auto max-h-72">
+          <table class="w-full text-xs text-left border-collapse">
+            <thead>
+              <tr class="bg-white border-b border-slate-200 text-slate-500 uppercase tracking-wider">
+                <th class="py-2.5 px-3.5 font-bold">Code</th>
+                <th class="py-2.5 px-3.5 font-bold">ASD Name</th>
+                <th class="py-2.5 px-3.5 font-bold">Main Dealer</th>
+                <th class="py-2.5 px-3.5 font-bold">Town</th>
+                <th class="py-2.5 px-3.5 text-right font-bold">Actions</th>
+              </tr>
+            </thead>
+            <tbody id="whatsappDirectoryBody" class="divide-y divide-slate-100 bg-white"></tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- Main Workspace -->
+  <main class="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6 space-y-6">
+
+    <!-- ===================================================================== -->
+    <!-- TAB 1: ASD LIVE FEED (A-AH SCHEMA)                                    -->
+    <!-- ===================================================================== -->
+    <div id="asdSection" class="space-y-6">
+
+      <!-- Main Dealer Filter Bar & Search -->
+      <section class="bg-white rounded-2xl border border-slate-200 p-4 sm:p-5 shadow-card flex flex-col md:flex-row md:items-center md:justify-between gap-4">
+        <div class="flex flex-wrap items-center gap-2" id="dealerPillsWrap">
+          <span class="text-xs font-bold uppercase tracking-wider text-slate-400 mr-1">Main Dealer:</span>
+          <button onclick="selectDealerFilter('ALL')" data-dealer-btn="ALL" class="px-3.5 py-1.5 rounded-xl text-xs font-bold bg-bajaj-navy text-white shadow-sm transition cursor-pointer">
+            All 21 ASDs
+          </button>
+          <button onclick="selectDealerFilter('10210')" data-dealer-btn="10210" class="px-3.5 py-1.5 rounded-xl text-xs font-semibold bg-slate-100 text-slate-700 hover:bg-slate-200 transition cursor-pointer">
+            Mayur Auto (10210)
+          </button>
+          <button onclick="selectDealerFilter('13135')" data-dealer-btn="13135" class="px-3.5 py-1.5 rounded-xl text-xs font-semibold bg-slate-100 text-slate-700 hover:bg-slate-200 transition cursor-pointer">
+            Pushpak Auto (13135)
+          </button>
+        </div>
+
+        <div class="flex items-center gap-2.5 w-full md:w-auto">
+          <div class="relative flex-1 md:w-64">
+            <input type="text" id="asdSearchInput" oninput="renderAsdDashboard()" placeholder="Search ASD code, name, town..." class="w-full pl-3.5 pr-3 py-2 text-xs sm:text-sm bg-slate-50 border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-bajaj-blue" />
+          </div>
+          <button id="clearAsdLockBtn" onclick="clearRolePreview()" class="hidden px-3 py-2 rounded-xl text-xs font-bold bg-bajaj-sky text-bajaj-navy hover:bg-sky-100 border border-sky-200 transition cursor-pointer">
+            All ASDs
+          </button>
+        </div>
+      </section>
+
+      <!-- Focus Models & Running Schemes Strip -->
+      <section class="grid grid-cols-1 lg:grid-cols-2 gap-4">
+        <div class="bg-white rounded-2xl border border-slate-200 p-4 shadow-card flex items-start gap-3.5">
+          <div class="w-9 h-9 rounded-xl bg-bajaj-sky text-bajaj-navy flex items-center justify-center shrink-0 font-extrabold text-xs">
+            FM
+          </div>
+          <div class="min-w-0">
+            <div class="text-[11px] font-bold uppercase tracking-wider text-slate-400">Focus Models (FM)</div>
+            <p id="focusModelsText" class="text-xs sm:text-sm font-semibold text-slate-800 mt-0.5">
+              Pulsar N125 / NS200, Platina 110, Freedom 125 CNG, Chetak 30/35 EV
+            </p>
+          </div>
+        </div>
+
+        <div class="bg-white rounded-2xl border border-slate-200 p-4 shadow-card flex items-start gap-3.5">
+          <div class="w-9 h-9 rounded-xl bg-emerald-50 text-emerald-700 border border-emerald-200 flex items-center justify-center shrink-0 font-extrabold text-xs">
+            RS
+          </div>
+          <div class="min-w-0">
+            <div class="text-[11px] font-bold uppercase tracking-wider text-slate-400">Running Schemes</div>
+            <p id="runningSchemesText" class="text-xs sm:text-sm font-semibold text-slate-800 mt-0.5">
+              Festive Exchange Bonus + Low Down-Payment EMI + Extended 5-Yr Warranty
+            </p>
+          </div>
+        </div>
+      </section>
+
+      <!-- 6 Primary KPI Cards -->
+      <section id="asdKpiGrid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-6 gap-4 tabular-nums"></section>
+
+      <!-- Test Ride Target & Enquiry Target Funnel Strip -->
+      <section id="funnelStrip" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 tabular-nums"></section>
+
+      <!-- Segment-Wise Charts: MTD Split & YTD Split (M1, M3, S1, S2) -->
+      <section class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+        <div class="bg-white rounded-2xl border border-slate-200 p-5 shadow-card">
+          <div class="flex items-center justify-between gap-2 mb-1">
+            <h2 class="text-sm sm:text-base font-extrabold text-slate-900">MTD Segment Split (M1, M3, S1, S2)</h2>
+            <span class="text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-bajaj-sky text-bajaj-navy">TY vs LY MTD</span>
+          </div>
+          <p class="text-xs text-slate-500 mb-4">Monthly retail volume comparison across core commuter &amp; sports segments</p>
+          <div class="relative h-64 w-full">
+            <canvas id="mtdSegmentChart"></canvas>
+          </div>
+        </div>
+
+        <div class="bg-white rounded-2xl border border-slate-200 p-5 shadow-card">
+          <div class="flex items-center justify-between gap-2 mb-1">
+            <h2 class="text-sm sm:text-base font-extrabold text-slate-900">YTD Segment Split (M1, M3, S1, S2)</h2>
+            <span class="text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200">YTD TY vs YTD LY</span>
+          </div>
+          <p class="text-xs text-slate-500 mb-4">Cumulative FY 2026-27 YTD volume by segment vs prior financial year</p>
+          <div class="relative h-64 w-full">
+            <canvas id="ytdSegmentChart"></canvas>
+          </div>
+        </div>
+      </section>
+
+      <!-- Full ASD Performance Ledger Table (A-AH Columns) -->
+      <section class="bg-white rounded-2xl border border-slate-200 shadow-card overflow-hidden">
+        <div class="px-5 py-4 border-b border-slate-200 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
+          <div>
+            <h2 class="text-sm sm:text-base font-extrabold text-slate-900">ASD Retail &amp; Segment Ledger (A–AH)</h2>
+            <p class="text-xs text-slate-500">MTD &amp; YTD volumes across M1, M3, S1, S2, Stock, Test Ride &amp; Enquiry targets</p>
+          </div>
+          <span id="asdTableCountBadge" class="text-xs font-bold px-3 py-1 rounded-full bg-slate-100 text-slate-700">21 Outlets</span>
+        </div>
+
+        <div class="overflow-x-auto tabular-nums">
+          <table class="w-full text-xs text-left border-collapse">
+            <thead>
+              <tr class="bg-slate-50 text-slate-600 border-b border-slate-200 uppercase tracking-wider">
+                <th class="py-3 px-3.5 font-bold">Code</th>
+                <th class="py-3 px-3.5 font-bold">ASD Name</th>
+                <th class="py-3 px-3.5 font-bold">Main Dealer</th>
+                <th class="py-3 px-3.5 font-bold">Town</th>
+                <th class="py-3 px-3 text-right font-bold">Target</th>
+                <th class="py-3 px-3 text-right font-bold">LY MTD</th>
+                <th class="py-3 px-3 text-right font-bold">TY MTD</th>
+                <th class="py-3 px-3 text-right font-bold">Ach %</th>
+                <th class="py-3 px-3 text-right font-bold">MTD Gr %</th>
+                <th class="py-3 px-3 text-right font-bold">MTD M1</th>
+                <th class="py-3 px-3 text-right font-bold">MTD M3</th>
+                <th class="py-3 px-3 text-right font-bold">MTD S1</th>
+                <th class="py-3 px-3 text-right font-bold">MTD S2</th>
+                <th class="py-3 px-3 text-right font-bold">YTD LY</th>
+                <th class="py-3 px-3 text-right font-bold">YTD TY</th>
+                <th class="py-3 px-3 text-right font-bold">YTD Gr %</th>
+                <th class="py-3 px-3 text-right font-bold">YTD M1</th>
+                <th class="py-3 px-3 text-right font-bold">YTD M3</th>
+                <th class="py-3 px-3 text-right font-bold">YTD S1</th>
+                <th class="py-3 px-3 text-right font-bold">YTD S2</th>
+                <th class="py-3 px-3 text-right font-bold">Stock</th>
+                <th class="py-3 px-3 text-right font-bold">TR Tgt</th>
+                <th class="py-3 px-3 text-right font-bold">Enq Tgt</th>
+                <th class="py-3 px-3.5 font-bold">Focus Models</th>
+                <th class="py-3 px-3.5 font-bold">Schemes</th>
+              </tr>
+            </thead>
+            <tbody id="asdLedgerBody" class="divide-y divide-slate-100"></tbody>
+          </table>
+        </div>
+      </section>
+    </div>
+
+    <!-- ===================================================================== -->
+    <!-- TAB 2: VAHAN ICE & EV ANALYTICS                                      -->
+    <!-- ===================================================================== -->
+    <section id="vahanSection" class="hidden space-y-6">
+
+      <!-- Vahan Mode Header & ICE / EV Sub-Switcher -->
+      <div class="bg-white rounded-2xl border border-slate-200 p-4 sm:p-5 shadow-card flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">
+        <div>
+          <div class="flex flex-wrap items-center gap-2">
+            <span id="vahanSubBadge" class="px-2.5 py-0.5 rounded-md text-xs font-extrabold bg-bajaj-navy text-white">VAHAN ICE</span>
+            <h2 class="text-base sm:text-xl font-extrabold text-slate-900">Vahan Registration &amp; Market Share Analytics</h2>
+          </div>
+          <p class="text-xs text-slate-500 mt-0.5">
+            100%-base market share (_MS %), OEM volume (_VOL), and segment industry (_IND) with strict M1–S2 &amp; EV and fixed OEM ordering
+          </p>
+        </div>
+
+        <div class="flex flex-wrap items-center gap-2">
+          <div class="inline-flex rounded-xl bg-slate-100 p-1 border border-slate-200">
+            <button id="subBtnIce" onclick="switchVahanSubMode('ICE')" class="px-3.5 py-1.5 rounded-lg text-xs font-bold bg-bajaj-navy text-white shadow-sm transition cursor-pointer">
+              Vahan ICE
+            </button>
+            <button id="subBtnEv" onclick="switchVahanSubMode('EV')" class="px-3.5 py-1.5 rounded-lg text-xs font-bold text-slate-600 hover:text-slate-900 transition cursor-pointer">
+              Vahan EV
+            </button>
+          </div>
+          <button onclick="resetVahanFilters()" class="px-3 py-1.5 rounded-xl text-xs font-semibold bg-slate-100 hover:bg-slate-200 text-slate-700 border border-slate-200 transition cursor-pointer">
+            Reset Filters
+          </button>
+        </div>
+      </div>
+
+      <!-- Vahan Filter Controls -->
+      <div class="bg-white rounded-2xl border border-slate-200 p-4 sm:p-5 shadow-card grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-6 gap-3">
+        <div>
+          <label for="vahanYearSelect" class="block text-xs font-bold text-slate-600 mb-1">Financial Year</label>
+          <select id="vahanYearSelect" onchange="renderVahanDashboard()" class="w-full px-3 py-2 text-xs sm:text-sm bg-slate-50 border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-bajaj-blue">
+            <option value="ALL">All Years</option>
+            <option value="FY 26-27">FY 26-27</option>
+            <option value="FY 25-26">FY 25-26</option>
+            <option value="FY 24-25">FY 24-25</option>
+          </select>
+        </div>
+
+        <div>
+          <label for="vahanCitySelect" class="block text-xs font-bold text-slate-600 mb-1">City / RTO</label>
+          <select id="vahanCitySelect" onchange="renderVahanDashboard()" class="w-full px-3 py-2 text-xs sm:text-sm bg-slate-50 border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-bajaj-blue"></select>
+        </div>
+
+        <div>
+          <label for="vahanDealerSelect" class="block text-xs font-bold text-slate-600 mb-1">Dealer_Code</label>
+          <select id="vahanDealerSelect" onchange="renderVahanDashboard()" class="w-full px-3 py-2 text-xs sm:text-sm bg-slate-50 border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-bajaj-blue"></select>
+        </div>
+
+        <div>
+          <label for="vahanSegmentSelect" class="block text-xs font-bold text-slate-600 mb-1">Segment (M1–S2, EV)</label>
+          <select id="vahanSegmentSelect" onchange="renderVahanDashboard()" class="w-full px-3 py-2 text-xs sm:text-sm bg-slate-50 border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-bajaj-blue"></select>
+        </div>
+
+        <div>
+          <label for="vahanOemSelect" class="block text-xs font-bold text-slate-600 mb-1">OEM (Fixed Order)</label>
+          <select id="vahanOemSelect" onchange="renderVahanDashboard()" class="w-full px-3 py-2 text-xs sm:text-sm bg-slate-50 border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-bajaj-blue"></select>
+        </div>
+
+        <div>
+          <label for="vahanPeriodSelect" class="block text-xs font-bold text-slate-600 mb-1">Period / Month</label>
+          <select id="vahanPeriodSelect" onchange="renderVahanDashboard()" class="w-full px-3 py-2 text-xs sm:text-sm bg-slate-50 border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-bajaj-blue">
+            <option value="ALL_MONTHS">Full Year (Apr–Mar)</option>
+            <option value="YTD">YTD (Apr–Nov)</option>
+            <option value="Apr">Apr</option>
+            <option value="May">May</option>
+            <option value="Jun">Jun</option>
+            <option value="Jul">Jul</option>
+            <option value="Aug">Aug</option>
+            <option value="Sep">Sep</option>
+            <option value="Oct">Oct</option>
+            <option value="Nov">Nov</option>
+            <option value="Dec">Dec</option>
+            <option value="Jan">Jan</option>
+            <option value="Feb">Feb</option>
+            <option value="Mar">Mar</option>
+          </select>
+        </div>
+      </div>
+
+      <!-- 4 Vahan KPI Cards (100%-Base Market Share) -->
+      <section id="vahanKpiGrid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 tabular-nums"></section>
+
+      <!-- Vahan Charts: Strict Segment Order & Fixed OEM Order -->
+      <section class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+        <div class="bg-white rounded-2xl border border-slate-200 p-5 shadow-card">
+          <div class="flex items-center justify-between gap-2 mb-1">
+            <h3 class="text-sm sm:text-base font-extrabold text-slate-900">Segment Comparison (M1, M2, M3, S1, S2, EV)</h3>
+            <span class="text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-bajaj-sky text-bajaj-navy">Strict Order</span>
+          </div>
+          <p class="text-xs text-slate-500 mb-4">Industry (_IND) vs Focus OEM Volume (_VOL) across ordered segments</p>
+          <div class="relative h-64 w-full">
+            <canvas id="vahanSegChart"></canvas>
+          </div>
+        </div>
+
+        <div class="bg-white rounded-2xl border border-slate-200 p-5 shadow-card">
+          <div class="flex items-center justify-between gap-2 mb-1">
+            <h3 class="text-sm sm:text-base font-extrabold text-slate-900">OEM Market Share (_MS %) — 100% Base</h3>
+            <span class="text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200">Fixed OEM Sequence</span>
+          </div>
+          <p class="text-xs text-slate-500 mb-4">BAL, HERO, TVS, HONDA, SUZ, AMPERE, ATHER, OLA, RE, YAMAHA, OTHER</p>
+          <div class="relative h-64 w-full">
+            <canvas id="vahanOemChart"></canvas>
+          </div>
+        </div>
+      </section>
+
+      <!-- Sortable Vahan Breakdown Table -->
+      <section class="bg-white rounded-2xl border border-slate-200 shadow-card overflow-hidden">
+        <div class="px-5 py-4 border-b border-slate-200 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+          <div>
+            <h3 class="text-sm sm:text-base font-extrabold text-slate-900">Vahan Registration &amp; Market Share Breakdown</h3>
+            <p id="vahanTableMeta" class="text-xs text-slate-500">Click any column header to sort</p>
+          </div>
+          <input type="text" id="vahanSearchInput" oninput="renderVahanTable()" placeholder="Search city, dealer, OEM, model..." class="px-3.5 py-1.5 text-xs sm:text-sm bg-slate-50 border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-bajaj-blue w-full sm:w-64" />
+        </div>
+
+        <div class="overflow-x-auto tabular-nums">
+          <table class="w-full text-xs sm:text-sm text-left border-collapse">
+            <thead>
+              <tr class="bg-slate-50 text-slate-600 border-b border-slate-200 text-xs uppercase tracking-wider select-none">
+                <th onclick="sortVahanColumn('city')" class="py-3 px-4 font-bold cursor-pointer hover:text-bajaj-navy">City</th>
+                <th onclick="sortVahanColumn('dealerCode')" class="py-3 px-4 font-bold cursor-pointer hover:text-bajaj-navy">Dealer_Code</th>
+                <th onclick="sortVahanColumn('oem')" class="py-3 px-4 font-bold cursor-pointer hover:text-bajaj-navy">OEM</th>
+                <th onclick="sortVahanColumn('segment')" class="py-3 px-4 font-bold cursor-pointer hover:text-bajaj-navy">Segment</th>
+                <th onclick="sortVahanColumn('model')" class="py-3 px-4 font-bold cursor-pointer hover:text-bajaj-navy">Model</th>
+                <th onclick="sortVahanColumn('year')" class="py-3 px-4 font-bold cursor-pointer hover:text-bajaj-navy">Year</th>
+                <th onclick="sortVahanColumn('ind')" class="py-3 px-4 text-right font-bold cursor-pointer hover:text-bajaj-navy">Industry (_IND)</th>
+                <th onclick="sortVahanColumn('vol')" class="py-3 px-4 text-right font-bold cursor-pointer hover:text-bajaj-navy">Volume (_VOL)</th>
+                <th onclick="sortVahanColumn('ms')" class="py-3 px-4 text-right font-bold cursor-pointer hover:text-bajaj-navy">Market Share (_MS %)</th>
+              </tr>
+            </thead>
+            <tbody id="vahanBreakdownBody" class="divide-y divide-slate-100"></tbody>
+          </table>
+        </div>
+      </section>
+    </section>
+
+  </main>
+
+  <footer class="bg-white border-t border-slate-200 py-4 mt-8">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 flex flex-col sm:flex-row items-center justify-between gap-2 text-xs text-slate-500">
+      <span>Bajaj Auto — Daily ASD &amp; Vahan Live Tracker (FY 2026-27)</span>
+      <span>Strict Segment Order: M1, M2, M3, S1, S2, EV • Fixed OEM Order</span>
+    </div>
+  </footer>
+
+  <script>
+    // =========================================================================
+    // 1. CONSTANTS & ORDERING RULES
+    // =========================================================================
+    const SHEET_ID = "1DupZ3TNeY3Eoiy9mXd3yunxuG8V-w1ZXRi2zmTJhph0";
+    const DEFAULT_ASD_CSV = `https://docs.google.com/spreadsheets/d/${SHEET_ID}/gviz/tq?tqx=out:csv&sheet=ASD_Live_Feed`;
+    const DEFAULT_ICE_CSV = `https://docs.google.com/spreadsheets/d/${SHEET_ID}/gviz/tq?tqx=out:csv&sheet=${encodeURIComponent("Vahan ICE")}`;
+    const DEFAULT_EV_CSV = `https://docs.google.com/spreadsheets/d/${SHEET_ID}/gviz/tq?tqx=out:csv&sheet=${encodeURIComponent("Vahan EV")}`;
+
+    const LS_ASD_URL = "bajaj_live_asd_csv_url_v2";
+    const LS_ICE_URL = "bajaj_live_ice_csv_url_v2";
+    const LS_EV_URL = "bajaj_live_ev_csv_url_v2";
+
+    const VAHAN_MONTHS = ["Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec", "Jan", "Feb", "Mar"];
+    const VAHAN_YTD_MONTHS = ["Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov"];
+
+    // Strictly ordered segments: M1, M2, M3, S1, S2, EV
+    const STRICT_SEGMENT_ORDER = ["M1", "M2", "M3", "S1", "S2", "EV"];
+
+    // Strictly ordered OEMs: BAL, HERO, TVS, HONDA, SUZ, AMPERE, ATHER, OLA, RE, YAMAHA, OTHER
+    const STRICT_OEM_ORDER = ["BAL", "HERO", "TVS", "HONDA", "SUZ", "AMPERE", "ATHER", "OLA", "RE", "YAMAHA", "OTHER"];
+
+    // =========================================================================
+    // 2. PRELOADED 21 ASDs (MAYUR AUTO 10210 & PUSHPAK AUTOMOBILE 13135)
+    // =========================================================================
+    const PRELOADED_ASDS = [
+      { "ASD Code": "66647", "ASD Name": "Mayur Auto Main (Dehradun)", "Main Dealer": "Mayur Auto Pvt. Ltd. (10210)", "Town": "Dehradun", Target: 120, LY_Total: 88, TY_Total: 96, MTD_M1: 24, MTD_M3: 28, MTD_S1: 26, MTD_S2: 18, YTD_LY_Total: 640, YTD_TY_Total: 718, YTD_M1: 180, YTD_M3: 205, YTD_S1: 192, YTD_S2: 141, Stock: 64, Test_Ride_Target: 180, Enquiry_Target: 340, Focus_Models: "Pulsar N125/NS200, Freedom 125, Platina 110", Running_Schemes: "Exchange +5k, Festive EMI 6.99%" },
+      { "ASD Code": "66648", "ASD Name": "Doiwala Motors", "Main Dealer": "Mayur Auto Pvt. Ltd. (10210)", "Town": "Doiwala", Target: 55, LY_Total: 40, TY_Total: 44, MTD_M1: 13, MTD_M3: 11, MTD_S1: 12, MTD_S2: 8, YTD_LY_Total: 295, YTD_TY_Total: 332, YTD_M1: 96, YTD_M3: 84, YTD_S1: 88, YTD_S2: 64, Stock: 28, Test_Ride_Target: 85, Enquiry_Target: 155, Focus_Models: "Platina 110, Pulsar 125/150, Freedom 125", Running_Schemes: "Rural Combo Offer + Low Downpayment" },
+      { "ASD Code": "66649", "ASD Name": "Vikasnagar Auto Hub", "Main Dealer": "Mayur Auto Pvt. Ltd. (10210)", "Town": "Vikasnagar", Target: 50, LY_Total: 37, TY_Total: 39, MTD_M1: 12, MTD_M3: 10, MTD_S1: 10, MTD_S2: 7, YTD_LY_Total: 270, YTD_TY_Total: 298, YTD_M1: 88, YTD_M3: 75, YTD_S1: 79, YTD_S2: 56, Stock: 24, Test_Ride_Target: 75, Enquiry_Target: 140, Focus_Models: "CT 110X, Platina 110, Pulsar N125", Running_Schemes: "5-Yr Warranty + Service Saver" },
+      { "ASD Code": "66650", "ASD Name": "Rishikesh Bajaj Point", "Main Dealer": "Mayur Auto Pvt. Ltd. (10210)", "Town": "Rishikesh", Target: 65, LY_Total: 48, TY_Total: 53, MTD_M1: 14, MTD_M3: 15, MTD_S1: 14, MTD_S2: 10, YTD_LY_Total: 350, YTD_TY_Total: 394, YTD_M1: 102, YTD_M3: 110, YTD_S1: 104, YTD_S2: 78, Stock: 32, Test_Ride_Target: 95, Enquiry_Target: 185, Focus_Models: "Pulsar NS200/N160, Freedom 125", Running_Schemes: "Festive Cashback + Exchange Bonus" },
+      { "ASD Code": "66651", "ASD Name": "Premnagar Auto Care", "Main Dealer": "Mayur Auto Pvt. Ltd. (10210)", "Town": "Premnagar", Target: 45, LY_Total: 32, TY_Total: 35, MTD_M1: 10, MTD_M3: 9, MTD_S1: 10, MTD_S2: 6, YTD_LY_Total: 230, YTD_TY_Total: 256, YTD_M1: 74, YTD_M3: 66, YTD_S1: 68, YTD_S2: 48, Stock: 21, Test_Ride_Target: 70, Enquiry_Target: 125, Focus_Models: "Platina 110, Pulsar 125", Running_Schemes: "Student & First-Buyer Finance Plan" },
+      { "ASD Code": "66652", "ASD Name": "Selaqui Wheels", "Main Dealer": "Mayur Auto Pvt. Ltd. (10210)", "Town": "Selaqui", Target: 42, LY_Total: 30, TY_Total: 33, MTD_M1: 9, MTD_M3: 9, MTD_S1: 9, MTD_S2: 6, YTD_LY_Total: 215, YTD_TY_Total: 241, YTD_M1: 68, YTD_M3: 62, YTD_S1: 66, YTD_S2: 45, Stock: 19, Test_Ride_Target: 65, Enquiry_Target: 120, Focus_Models: "Freedom 125, Pulsar N125", Running_Schemes: "Zero Processing Fee Finance" },
+      { "ASD Code": "66653", "ASD Name": "Herbertpur Motors", "Main Dealer": "Mayur Auto Pvt. Ltd. (10210)", "Town": "Herbertpur", Target: 38, LY_Total: 28, TY_Total: 30, MTD_M1: 9, MTD_M3: 8, MTD_S1: 8, MTD_S2: 5, YTD_LY_Total: 198, YTD_TY_Total: 219, YTD_M1: 66, YTD_M3: 55, YTD_S1: 58, YTD_S2: 40, Stock: 17, Test_Ride_Target: 60, Enquiry_Target: 110, Focus_Models: "CT 110X, Platina 100/110", Running_Schemes: "Gramin Utsav Exchange Offer" },
+      { "ASD Code": "66654", "ASD Name": "Dakshpatthar Auto", "Main Dealer": "Mayur Auto Pvt. Ltd. (10210)", "Town": "Dakshpatthar", Target: 35, LY_Total: 25, TY_Total: 27, MTD_M1: 8, MTD_M3: 7, MTD_S1: 7, MTD_S2: 5, YTD_LY_Total: 175, YTD_TY_Total: 194, YTD_M1: 58, YTD_M3: 48, YTD_S1: 52, YTD_S2: 36, Stock: 15, Test_Ride_Target: 55, Enquiry_Target: 100, Focus_Models: "Platina 110, Pulsar 125", Running_Schemes: "Special Festive Bonus" },
+      { "ASD Code": "66655", "ASD Name": "Mussoorie Road Auto", "Main Dealer": "Mayur Auto Pvt. Ltd. (10210)", "Town": "Rajpur", Target: 40, LY_Total: 29, TY_Total: 31, MTD_M1: 8, MTD_M3: 8, MTD_S1: 9, MTD_S2: 6, YTD_LY_Total: 205, YTD_TY_Total: 228, YTD_M1: 60, YTD_M3: 58, YTD_S1: 64, YTD_S2: 46, Stock: 18, Test_Ride_Target: 60, Enquiry_Target: 115, Focus_Models: "Pulsar NS160/NS200, Chetak", Running_Schemes: "Festive Exchange + Low ROI" },
+      { "ASD Code": "66656", "ASD Name": "Jakhan Bajaj Centre", "Main Dealer": "Mayur Auto Pvt. Ltd. (10210)", "Town": "Dehradun", Target: 58, LY_Total: 42, TY_Total: 46, MTD_M1: 11, MTD_M3: 13, MTD_S1: 13, MTD_S2: 9, YTD_LY_Total: 310, YTD_TY_Total: 346, YTD_M1: 84, YTD_M3: 92, YTD_S1: 98, YTD_S2: 72, Stock: 29, Test_Ride_Target: 90, Enquiry_Target: 165, Focus_Models: "Pulsar N160/NS200, Chetak 35", Running_Schemes: "Premium Finance & Exchange" },
+      { "ASD Code": "66657", "ASD Name": "Clement Town Auto", "Main Dealer": "Mayur Auto Pvt. Ltd. (10210)", "Town": "Clement Town", Target: 46, LY_Total: 33, TY_Total: 36, MTD_M1: 10, MTD_M3: 10, MTD_S1: 10, MTD_S2: 6, YTD_LY_Total: 242, YTD_TY_Total: 269, YTD_M1: 76, YTD_M3: 68, YTD_S1: 74, YTD_S2: 51, Stock: 22, Test_Ride_Target: 70, Enquiry_Target: 130, Focus_Models: "Pulsar 125/N125, Platina 110", Running_Schemes: "Festive Combo + Warranty" },
+      { "ASD Code": "66658", "ASD Name": "Pushpak Auto Main (Haridwar)", "Main Dealer": "Pushpak Automobile (13135)", "Town": "Haridwar", Target: 115, LY_Total: 84, TY_Total: 92, MTD_M1: 25, MTD_M3: 26, MTD_S1: 24, MTD_S2: 17, YTD_LY_Total: 615, YTD_TY_Total: 688, YTD_M1: 186, YTD_M3: 190, YTD_S1: 178, YTD_S2: 134, Stock: 58, Test_Ride_Target: 175, Enquiry_Target: 325, Focus_Models: "Freedom 125, Pulsar N125/NS200, Platina", Running_Schemes: "Yatra & Festive Exchange Offer" },
+      { "ASD Code": "66659", "ASD Name": "Roorkee Motors", "Main Dealer": "Pushpak Automobile (13135)", "Town": "Roorkee", Target: 85, LY_Total: 62, TY_Total: 68, MTD_M1: 19, MTD_M3: 19, MTD_S1: 18, MTD_S2: 12, YTD_LY_Total: 455, YTD_TY_Total: 508, YTD_M1: 142, YTD_M3: 136, YTD_S1: 132, YTD_S2: 98, Stock: 42, Test_Ride_Target: 130, Enquiry_Target: 240, Focus_Models: "Pulsar 125/N125, Platina 110", Running_Schemes: "Festive Cash Bonus + Low EMI" },
+      { "ASD Code": "66660", "ASD Name": "Laksar Auto Point", "Main Dealer": "Pushpak Automobile (13135)", "Town": "Laksar", Target: 48, LY_Total: 35, TY_Total: 38, MTD_M1: 12, MTD_M3: 10, MTD_S1: 10, MTD_S2: 6, YTD_LY_Total: 255, YTD_TY_Total: 284, YTD_M1: 88, YTD_M3: 74, YTD_S1: 72, YTD_S2: 50, Stock: 23, Test_Ride_Target: 75, Enquiry_Target: 135, Focus_Models: "Platina 110, CT 110X, Freedom 125", Running_Schemes: "Rural Exchange + Finance Offer" },
+      { "ASD Code": "66661", "ASD Name": "Bhagwanpur Wheels", "Main Dealer": "Pushpak Automobile (13135)", "Town": "Bhagwanpur", Target: 44, LY_Total: 31, TY_Total: 34, MTD_M1: 10, MTD_M3: 9, MTD_S1: 9, MTD_S2: 6, YTD_LY_Total: 228, YTD_TY_Total: 254, YTD_M1: 76, YTD_M3: 66, YTD_S1: 68, YTD_S2: 44, Stock: 20, Test_Ride_Target: 68, Enquiry_Target: 125, Focus_Models: "Freedom 125, Pulsar N125", Running_Schemes: "Industrial Belt Finance Plan" },
+      { "ASD Code": "66662", "ASD Name": "Jwalapur Auto Hub", "Main Dealer": "Pushpak Automobile (13135)", "Town": "Jwalapur", Target: 56, LY_Total: 41, TY_Total: 45, MTD_M1: 13, MTD_M3: 12, MTD_S1: 12, MTD_S2: 8, YTD_LY_Total: 300, YTD_TY_Total: 335, YTD_M1: 94, YTD_M3: 88, YTD_S1: 90, YTD_S2: 63, Stock: 27, Test_Ride_Target: 85, Enquiry_Target: 160, Focus_Models: "Pulsar 125/N125, Platina 110", Running_Schemes: "Festive Exchange + Gift Voucher" },
+      { "ASD Code": "66663", "ASD Name": "Manglaur Motors", "Main Dealer": "Pushpak Automobile (13135)", "Town": "Manglaur", Target: 42, LY_Total: 30, TY_Total: 33, MTD_M1: 10, MTD_M3: 9, MTD_S1: 9, MTD_S2: 5, YTD_LY_Total: 218, YTD_TY_Total: 242, YTD_M1: 74, YTD_M3: 62, YTD_S1: 64, YTD_S2: 42, Stock: 19, Test_Ride_Target: 65, Enquiry_Target: 118, Focus_Models: "Platina 110, Pulsar 125", Running_Schemes: "Low Downpayment Festive Offer" },
+      { "ASD Code": "66664", "ASD Name": "Bahadrabad Auto Care", "Main Dealer": "Pushpak Automobile (13135)", "Town": "Bahadrabad", Target: 39, LY_Total: 28, TY_Total: 31, MTD_M1: 9, MTD_M3: 8, MTD_S1: 9, MTD_S2: 5, YTD_LY_Total: 202, YTD_TY_Total: 225, YTD_M1: 68, YTD_M3: 58, YTD_S1: 60, YTD_S2: 39, Stock: 18, Test_Ride_Target: 60, Enquiry_Target: 110, Focus_Models: "Freedom 125, CT 110X", Running_Schemes: "Highway Corridor Exchange Offer" },
+      { "ASD Code": "66665", "ASD Name": "Ranipur Bajaj Centre", "Main Dealer": "Pushpak Automobile (13135)", "Town": "Ranipur", Target: 52, LY_Total: 38, TY_Total: 42, MTD_M1: 12, MTD_M3: 12, MTD_S1: 11, MTD_S2: 7, YTD_LY_Total: 280, YTD_TY_Total: 312, YTD_M1: 88, YTD_M3: 82, YTD_S1: 84, YTD_S2: 58, Stock: 25, Test_Ride_Target: 80, Enquiry_Target: 148, Focus_Models: "Pulsar N125/NS160, Chetak", Running_Schemes: "Festive Exchange + Low ROI" },
+      { "ASD Code": "66666", "ASD Name": "Kankhal Auto Point", "Main Dealer": "Pushpak Automobile (13135)", "Town": "Kankhal", Target: 36, LY_Total: 26, TY_Total: 28, MTD_M1: 8, MTD_M3: 8, MTD_S1: 8, MTD_S2: 4, YTD_LY_Total: 188, YTD_TY_Total: 209, YTD_M1: 60, YTD_M3: 54, YTD_S1: 58, YTD_S2: 37, Stock: 16, Test_Ride_Target: 55, Enquiry_Target: 102, Focus_Models: "Platina 110, Pulsar 125", Running_Schemes: "Festive Combo + Extended Warranty" },
+      { "ASD Code": "66667", "ASD Name": "Narsan Wheels", "Main Dealer": "Pushpak Automobile (13135)", "Town": "Narsan", Target: 34, LY_Total: 24, TY_Total: 26, MTD_M1: 8, MTD_M3: 7, MTD_S1: 7, MTD_S2: 4, YTD_LY_Total: 172, YTD_TY_Total: 191, YTD_M1: 58, YTD_M3: 48, YTD_S1: 50, YTD_S2: 35, Stock: 15, Test_Ride_Target: 52, Enquiry_Target: 96, Focus_Models: "CT 110X, Platina 110", Running_Schemes: "Festive Exchange + Service Plan" }
+    ];
+
+    // =========================================================================
+    // 3. PRELOADED VAHAN ICE & EV DATA (STRICT SEGMENT & OEM ORDER)
+    // =========================================================================
+    function createMonthSeries(baseInd, baseVol, msRatio) {
+      const out = {};
+      VAHAN_MONTHS.forEach((m, i) => {
+        const wave = 1 + ((i % 4) - 1) * 0.04;
+        const ind = i <= 8 ? Math.round(baseInd * wave) : 0;
+        const vol = i <= 8 ? Math.round(baseVol * wave) : 0;
+        out[`${m}_IND`] = ind;
+        out[`${m}_VOL`] = vol;
+        out[`${m}_MS`] = ind > 0 ? (vol / ind) : msRatio;
+      });
+      return out;
+    }
+
+    const PRELOADED_VAHAN_ICE = [
+      { City: "BIJNOR / DHAMPUR / NAJIBABAD", Dealer_Code: "14496", OEM: "BAL", Segment: "M1", Model: "PLATINA 110", Year: "FY 26-27", ...createMonthSeries(340, 88, 0.259) },
+      { City: "BIJNOR / DHAMPUR / NAJIBABAD", Dealer_Code: "14496", OEM: "BAL", Segment: "M2", Model: "FREEDOM 125", Year: "FY 26-27", ...createMonthSeries(1180, 142, 0.120) },
+      { City: "BIJNOR / DHAMPUR / NAJIBABAD", Dealer_Code: "14496", OEM: "BAL", Segment: "M3", Model: "PULSAR N125", Year: "FY 26-27", ...createMonthSeries(980, 186, 0.190) },
+      { City: "BIJNOR / DHAMPUR / NAJIBABAD", Dealer_Code: "14496", OEM: "BAL", Segment: "S1", Model: "PULSAR 150/160", Year: "FY 26-27", ...createMonthSeries(720, 216, 0.300) },
+      { City: "BIJNOR / DHAMPUR / NAJIBABAD", Dealer_Code: "14496", OEM: "BAL", Segment: "S2", Model: "PULSAR NS200", Year: "FY 26-27", ...createMonthSeries(1420, 156, 0.110) },
+      { City: "BIJNOR / DHAMPUR / NAJIBABAD", Dealer_Code: "14496", OEM: "HERO", Segment: "M1", Model: "SPLENDOR+", Year: "FY 26-27", ...createMonthSeries(340, 145, 0.426) },
+      { City: "BIJNOR / DHAMPUR / NAJIBABAD", Dealer_Code: "14496", OEM: "TVS", Segment: "M3", Model: "RAIDER 125", Year: "FY 26-27", ...createMonthSeries(980, 245, 0.250) },
+      { City: "BIJNOR / DHAMPUR / NAJIBABAD", Dealer_Code: "14496", OEM: "HONDA", Segment: "S1", Model: "SP160", Year: "FY 26-27", ...createMonthSeries(720, 180, 0.250) },
+      { City: "BIJNOR / DHAMPUR / NAJIBABAD", Dealer_Code: "14496", OEM: "RE", Segment: "S2", Model: "CLASSIC 350", Year: "FY 26-27", ...createMonthSeries(1420, 468, 0.330) },
+      { City: "BIJNOR / DHAMPUR / NAJIBABAD", Dealer_Code: "14496", OEM: "YAMAHA", Segment: "S2", Model: "MT-15", Year: "FY 26-27", ...createMonthSeries(1420, 142, 0.100) },
+      { City: "DEHRADUN", Dealer_Code: "10210", OEM: "BAL", Segment: "M1", Model: "PLATINA 110", Year: "FY 26-27", ...createMonthSeries(328, 82, 0.250) },
+      { City: "DEHRADUN", Dealer_Code: "10210", OEM: "BAL", Segment: "M3", Model: "PULSAR N125", Year: "FY 26-27", ...createMonthSeries(1068, 202, 0.190) },
+      { City: "DEHRADUN", Dealer_Code: "10210", OEM: "BAL", Segment: "S1", Model: "PULSAR 150/160", Year: "FY 26-27", ...createMonthSeries(771, 239, 0.310) },
+      { City: "HARIDWAR", Dealer_Code: "13135", OEM: "BAL", Segment: "M1", Model: "CT 110X", Year: "FY 26-27", ...createMonthSeries(295, 65, 0.220) },
+      { City: "HARIDWAR", Dealer_Code: "13135", OEM: "BAL", Segment: "S1", Model: "PULSAR 150/160", Year: "FY 26-27", ...createMonthSeries(650, 195, 0.300) },
+      { City: "DEHRADUN", Dealer_Code: "10210", OEM: "BAL", Segment: "S1", Model: "PULSAR 150/160", Year: "FY 25-26", ...createMonthSeries(710, 206, 0.290) },
+      { City: "DEHRADUN", Dealer_Code: "10210", OEM: "BAL", Segment: "S1", Model: "PULSAR 150/160", Year: "FY 24-25", ...createMonthSeries(640, 179, 0.280) }
+    ];
+
+    const PRELOADED_VAHAN_EV = [
+      { City: "BIJNOR / DHAMPUR / NAJIBABAD", Dealer_Code: "14496", OEM: "BAL", Segment: "EV", Model: "CHETAK 30/35", Year: "FY 26-27", ...createMonthSeries(310, 74, 0.239) },
+      { City: "BIJNOR / DHAMPUR / NAJIBABAD", Dealer_Code: "14496", OEM: "HERO", Segment: "EV", Model: "HERO VIDA", Year: "FY 26-27", ...createMonthSeries(310, 56, 0.181) },
+      { City: "BIJNOR / DHAMPUR / NAJIBABAD", Dealer_Code: "14496", OEM: "TVS", Segment: "EV", Model: "TVS IQUBE", Year: "FY 26-27", ...createMonthSeries(310, 68, 0.219) },
+      { City: "BIJNOR / DHAMPUR / NAJIBABAD", Dealer_Code: "14496", OEM: "SUZ", Segment: "EV", Model: "SUZ E-ACCESS", Year: "FY 26-27", ...createMonthSeries(310, 22, 0.071) },
+      { City: "BIJNOR / DHAMPUR / NAJIBABAD", Dealer_Code: "14496", OEM: "AMPERE", Segment: "EV", Model: "AMPERE MAGNUS", Year: "FY 26-27", ...createMonthSeries(310, 28, 0.090) },
+      { City: "BIJNOR / DHAMPUR / NAJIBABAD", Dealer_Code: "14496", OEM: "ATHER", Segment: "EV", Model: "ATHER RIZTA", Year: "FY 26-27", ...createMonthSeries(310, 42, 0.135) },
+      { City: "BIJNOR / DHAMPUR / NAJIBABAD", Dealer_Code: "14496", OEM: "OLA", Segment: "EV", Model: "OLA S1", Year: "FY 26-27", ...createMonthSeries(310, 31, 0.100) },
+      { City: "DEHRADUN", Dealer_Code: "10210", OEM: "BAL", Segment: "EV", Model: "CHETAK 30/35", Year: "FY 26-27", ...createMonthSeries(440, 110, 0.250) },
+      { City: "DEHRADUN", Dealer_Code: "10210", OEM: "ATHER", Segment: "EV", Model: "ATHER RIZTA", Year: "FY 26-27", ...createMonthSeries(440, 97, 0.220) },
+      { City: "HARIDWAR", Dealer_Code: "13135", OEM: "BAL", Segment: "EV", Model: "CHETAK 30/35", Year: "FY 26-27", ...createMonthSeries(280, 67, 0.239) }
+    ];
+
+    // =========================================================================
+    // 4. STATE & ROUTING
+    // =========================================================================
+    let asdRows = [...PRELOADED_ASDS];
+    let vahanIceRows = [...PRELOADED_VAHAN_ICE];
+    let vahanEvRows = [...PRELOADED_VAHAN_EV];
+
+    let activePrimaryTab = "asd"; // "asd" | "vahan"
+    let activeVahanSubMode = "ICE"; // "ICE" | "EV"
+    let activeDealerFilter = "ALL";
+    let lockedAsdCode = "";
+    let lockedDealerCode = "";
+    let isLockedByUrl = false;
+
+    let vahanSort = { field: "vol", dir: "desc" };
+    let lastVahanRows = [];
+
+    let mtdChart = null;
+    let ytdChart = null;
+    let vahanSegChart = null;
+    let vahanOemChart = null;
+
+    const urlParams = new URLSearchParams(window.location.search);
+    const paramAsd = (urlParams.get("asd") || "").trim();
+    const paramDealer = (urlParams.get("dealer") || "").trim();
+    const paramTab = (urlParams.get("tab") || "").trim().toLowerCase();
+
+    function num(v) {
+      if (v === null || v === undefined || v === "") return 0;
+      const cleaned = String(v).replace(/[%+,]/g, "").trim();
+      const parsed = parseFloat(cleaned);
+      return Number.isNaN(parsed) ? 0 : parsed;
+    }
+
+    function fmtInt(n) {
+      return Math.round(num(n)).toLocaleString("en-IN");
+    }
+
+    function fmtPct(n, decimals = 1) {
+      return `${num(n).toFixed(decimals)}%`;
+    }
+
+    function fmtSignedPct(n, decimals = 1) {
+      const val = num(n);
+      return `${val >= 0 ? "+" : ""}${val.toFixed(decimals)}%`;
+    }
+
+    function showToast(message, variant = "info") {
+      const stack = document.getElementById("toastStack");
+      const toast = document.createElement("div");
+      const palette = {
+        success: "bg-emerald-600 text-white border-emerald-500",
+        warning: "bg-amber-600 text-white border-amber-500",
+        error: "bg-rose-600 text-white border-rose-500",
+        info: "bg-bajaj-dark text-white border-bajaj-blue"
+      };
+      toast.className = `pointer-events-auto px-4 py-3 rounded-xl border shadow-elevated text-xs sm:text-sm font-semibold transition-all duration-300 ${palette[variant] || palette.info}`;
+      toast.textContent = message;
+      stack.appendChild(toast);
+      setTimeout(() => {
+        toast.style.opacity = "0";
+        toast.style.transform = "translateY(6px)";
+        setTimeout(() => toast.remove(), 300);
+      }, 2800);
+    }
+
+    function copyTextToClipboard(text, successMsg = "Link copied!") {
+      const textarea = document.createElement("textarea");
+      textarea.value = text;
+      textarea.setAttribute("readonly", "");
+      textarea.style.position = "absolute";
+      textarea.style.left = "-9999px";
+      document.body.appendChild(textarea);
+      textarea.select();
+      try {
+        document.execCommand("copy");
+        showToast(successMsg, "success");
+      } catch (err) {
+        showToast("Unable to copy automatically; please copy manually.", "warning");
+      }
+      document.body.removeChild(textarea);
+    }
+
+    function getBaseUrlWithoutQuery() {
+      return `${window.location.origin}${window.location.pathname}`;
+    }
+
+    function copyRoleLink(queryString, msg) {
+      copyTextToClipboard(`${getBaseUrlWithoutQuery()}${queryString}`, msg);
+    }
+
+    // =========================================================================
+    // 5. ROLE-BASED ROUTING & TAB NAVIGATION
+    // =========================================================================
+    function applyUrlRouting() {
+      const badge = document.getElementById("roleBadge");
+      const title = document.getElementById("headerTitle");
+      const subtitle = document.getElementById("headerSubtitle");
+      const dealerPills = document.getElementById("dealerPillsWrap");
+      const clearBtn = document.getElementById("clearAsdLockBtn");
+
+      if (paramAsd) {
+        isLockedByUrl = true;
+        lockedAsdCode = paramAsd.toUpperCase();
+        badge.textContent = `ASD VIEW • ${lockedAsdCode}`;
+        title.textContent = `ASD Live Scorecard — ${lockedAsdCode}`;
+        subtitle.textContent = "Bajaj Auto FY 2026-27 Outlet Retail, Segments & Funnel";
+        dealerPills.classList.add("hidden");
+        clearBtn.classList.add("hidden");
+      } else if (paramDealer) {
+        isLockedByUrl = true;
+        lockedDealerCode = paramDealer;
+        activeDealerFilter = paramDealer;
+        badge.textContent = `MAIN DEALER • ${paramDealer}`;
+        title.textContent = `Main Dealer Portal — ${paramDealer}`;
+        subtitle.textContent = "Outlet Rollup + Vahan ICE & EV Analytics";
+        dealerPills.classList.add("hidden");
+        clearBtn.classList.add("hidden");
+      } else {
+        isLockedByUrl = false;
+        lockedAsdCode = "";
+        lockedDealerCode = "";
+        badge.textContent = "ADMIN VIEW";
+        title.textContent = "Bajaj Auto — Daily ASD Live Tracker";
+        subtitle.textContent = "Mayur Auto Pvt. Ltd. (10210) & Pushpak Automobile (13135) • FY 2026-27";
+        dealerPills.classList.remove("hidden");
+      }
+
+      if (paramTab === "vahan") {
+        switchPrimaryTab("vahan");
+      } else {
+        switchPrimaryTab("asd");
+      }
+    }
+
+    function switchPrimaryTab(tabName) {
+      activePrimaryTab = tabName;
+      const isVahan = tabName === "vahan";
+
+      document.getElementById("asdSection").classList.toggle("hidden", isVahan);
+      document.getElementById("vahanSection").classList.toggle("hidden", !isVahan);
+
+      document.getElementById("tabBtnAsd").className = !isVahan
+        ? "px-3.5 py-1.5 rounded-lg text-xs font-bold bg-white text-bajaj-navy shadow-sm transition cursor-pointer"
+        : "px-3.5 py-1.5 rounded-lg text-xs font-bold text-sky-100 hover:bg-white/10 hover:text-white transition cursor-pointer";
+
+      document.getElementById("tabBtnVahan").className = isVahan
+        ? "px-3.5 py-1.5 rounded-lg text-xs font-bold bg-white text-bajaj-navy shadow-sm transition cursor-pointer"
+        : "px-3.5 py-1.5 rounded-lg text-xs font-bold text-sky-100 hover:bg-white/10 hover:text-white transition cursor-pointer";
+
+      if (isVahan) {
+        renderVahanDashboard();
+      } else {
+        renderAsdDashboard();
+      }
+    }
+
+    function selectDealerFilter(code) {
+      if (isLockedByUrl) return;
+      activeDealerFilter = code;
+      document.querySelectorAll("[data-dealer-btn]").forEach((btn) => {
+        const active = btn.getAttribute("data-dealer-btn") === code;
+        btn.className = active
+          ? "px-3.5 py-1.5 rounded-xl text-xs font-bold bg-bajaj-navy text-white shadow-sm transition cursor-pointer"
+          : "px-3.5 py-1.5 rounded-xl text-xs font-semibold bg-slate-100 text-slate-700 hover:bg-slate-200 transition cursor-pointer";
+      });
+      renderAsdDashboard();
+    }
+
+    function clearRolePreview() {
+      if (isLockedByUrl) return;
+      activeDealerFilter = "ALL";
+      document.getElementById("asdSearchInput").value = "";
+      selectDealerFilter("ALL");
+    }
+
+    // =========================================================================
+    // 6. ASD LIVE FEED RENDERING (A-AH SCHEMA)
+    // =========================================================================
+    function getFilteredAsdRows() {
+      const search = (document.getElementById("asdSearchInput")?.value || "").trim().toLowerCase();
+
+      return asdRows.filter((row) => {
+        const code = String(row["ASD Code"] || "").trim();
+        const name = String(row["ASD Name"] || "").trim();
+        const dealer = String(row["Main Dealer"] || "").trim();
+        const town = String(row["Town"] || "").trim();
+        if (!code && !name) return false;
+
+        if (lockedAsdCode) {
+          return code.toUpperCase() === lockedAsdCode;
+        }
+        if (activeDealerFilter !== "ALL") {
+          if (!dealer.includes(activeDealerFilter)) return false;
+        }
+        if (search) {
+          const hay = `${code} ${name} ${dealer} ${town}`.toLowerCase();
+          if (!hay.includes(search)) return false;
+        }
+        return true;
+      });
+    }
+
+    function renderAsdDashboard() {
+      const rows = getFilteredAsdRows();
+
+      let targetSum = 0, lyMtdSum = 0, tyMtdSum = 0, stockSum = 0;
+      let ytdLySum = 0, ytdTySum = 0, trTargetSum = 0, enqTargetSum = 0;
+
+      let mtdM1 = 0, mtdM3 = 0, mtdS1 = 0, mtdS2 = 0;
+      let ytdM1 = 0, ytdM3 = 0, ytdS1 = 0, ytdS2 = 0;
+
+      const focusList = [];
+      const schemeList = [];
+
+      rows.forEach((r) => {
+        targetSum += num(r.Target);
+        lyMtdSum += num(r.LY_Total);
+        tyMtdSum += num(r.TY_Total);
+        stockSum += num(r.Stock);
+
+        ytdLySum += num(r.YTD_LY_Total);
+        ytdTySum += num(r.YTD_TY_Total);
+        trTargetSum += num(r.Test_Ride_Target);
+        enqTargetSum += num(r.Enquiry_Target);
+
+        mtdM1 += num(r.MTD_M1);
+        mtdM3 += num(r.MTD_M3);
+        mtdS1 += num(r.MTD_S1);
+        mtdS2 += num(r.MTD_S2);
+
+        ytdM1 += num(r.YTD_M1);
+        ytdM3 += num(r.YTD_M3);
+        ytdS1 += num(r.YTD_S1);
+        ytdS2 += num(r.YTD_S2);
+
+        if (r.Focus_Models) focusList.push(String(r.Focus_Models).trim());
+        if (r.Running_Schemes) schemeList.push(String(r.Running_Schemes).trim());
+      });
+
+      if (focusList.length > 0) {
+        document.getElementById("focusModelsText").textContent = [...new Set(focusList)].slice(0, 4).join(" • ");
+      }
+      if (schemeList.length > 0) {
+        document.getElementById("runningSchemesText").textContent = [...new Set(schemeList)].slice(0, 3).join(" • ");
+      }
+
+      const achPct = targetSum > 0 ? (tyMtdSum / targetSum) * 100 : 0;
+      const mtdGrPct = lyMtdSum > 0 ? ((tyMtdSum - lyMtdSum) / lyMtdSum) * 100 : 0;
+      const ytdGrPct = ytdLySum > 0 ? ((ytdTySum - ytdLySum) / ytdLySum) * 100 : 0;
+
+      document.getElementById("asdKpiGrid").innerHTML = `
+        <div class="bg-white rounded-2xl border border-slate-200 p-4 shadow-card">
+          <div class="text-[11px] font-bold uppercase tracking-wider text-slate-400">MTD Target</div>
+          <div class="mt-1.5 text-2xl font-extrabold text-slate-900">${fmtInt(targetSum)}</div>
+          <div class="mt-1 text-xs text-slate-500">${rows.length} Active ASD${rows.length === 1 ? "" : "s"}</div>
+        </div>
+
+        <div class="bg-white rounded-2xl border border-slate-200 p-4 shadow-card">
+          <div class="text-[11px] font-bold uppercase tracking-wider text-slate-400">TY MTD Retail</div>
+          <div class="mt-1.5 text-2xl font-extrabold text-bajaj-blue">${fmtInt(tyMtdSum)}</div>
+          <div class="mt-1 text-xs text-slate-500">LY MTD: ${fmtInt(lyMtdSum)}</div>
+        </div>
+
+        <div class="bg-white rounded-2xl border border-slate-200 p-4 shadow-card">
+          <div class="text-[11px] font-bold uppercase tracking-wider text-slate-400">Target Ach %</div>
+          <div class="mt-1.5 text-2xl font-extrabold ${achPct >= 75 ? "text-emerald-600" : achPct >= 45 ? "text-bajaj-navy" : "text-amber-600"}">${fmtPct(achPct)}</div>
+          <div class="mt-1 text-xs text-slate-500">Gap: ${fmtInt(Math.max(0, targetSum - tyMtdSum))} units</div>
+        </div>
+
+        <div class="bg-white rounded-2xl border border-slate-200 p-4 shadow-card">
+          <div class="text-[11px] font-bold uppercase tracking-wider text-slate-400">MTD Growth %</div>
+          <div class="mt-1.5 text-2xl font-extrabold ${mtdGrPct >= 0 ? "text-emerald-600" : "text-rose-600"}">${fmtSignedPct(mtdGrPct)}</div>
+          <div class="mt-1 text-xs text-slate-500">TY vs LY MTD</div>
+        </div>
+
+        <div class="bg-white rounded-2xl border border-slate-200 p-4 shadow-card">
+          <div class="text-[11px] font-bold uppercase tracking-wider text-slate-400">YTD TY Retail</div>
+          <div class="mt-1.5 text-2xl font-extrabold text-slate-900">${fmtInt(ytdTySum)}</div>
+          <div class="mt-1 text-xs ${ytdGrPct >= 0 ? "text-emerald-600 font-semibold" : "text-rose-600 font-semibold"}">YTD Gr: ${fmtSignedPct(ytdGrPct)}</div>
+        </div>
+
+        <div class="bg-white rounded-2xl border border-slate-200 p-4 shadow-card">
+          <div class="text-[11px] font-bold uppercase tracking-wider text-slate-400">Available Stock</div>
+          <div class="mt-1.5 text-2xl font-extrabold text-bajaj-navy">${fmtInt(stockSum)}</div>
+          <div class="mt-1 text-xs text-slate-500">YTD LY: ${fmtInt(ytdLySum)}</div>
+        </div>
+      `;
+
+      // Test Ride Target & Enquiry Target Funnel Strip
+      const trPerOutlet = rows.length > 0 ? (trTargetSum / rows.length).toFixed(1) : "0.0";
+      const enqPerOutlet = rows.length > 0 ? (enqTargetSum / rows.length).toFixed(1) : "0.0";
+
+      document.getElementById("funnelStrip").innerHTML = `
+        <div class="bg-white rounded-2xl border border-slate-200 p-4 shadow-card">
+          <div class="text-[11px] font-bold uppercase tracking-wider text-slate-400">Test Ride Target (TR)</div>
+          <div class="mt-1.5 text-xl font-extrabold text-slate-900">${fmtInt(trTargetSum)}</div>
+          <div class="mt-0.5 text-xs text-slate-500">Avg ${trPerOutlet} TR / outlet</div>
+        </div>
+
+        <div class="bg-white rounded-2xl border border-slate-200 p-4 shadow-card">
+          <div class="text-[11px] font-bold uppercase tracking-wider text-slate-400">Enquiry Target</div>
+          <div class="mt-1.5 text-xl font-extrabold text-slate-900">${fmtInt(enqTargetSum)}</div>
+          <div class="mt-0.5 text-xs text-slate-500">Avg ${enqPerOutlet} Enquiries / outlet</div>
+        </div>
+
+        <div class="bg-white rounded-2xl border border-slate-200 p-4 shadow-card">
+          <div class="text-[11px] font-bold uppercase tracking-wider text-slate-400">MTD Core Segments</div>
+          <div class="mt-1.5 text-sm font-extrabold text-bajaj-navy">
+            M1: ${fmtInt(mtdM1)} • M3: ${fmtInt(mtdM3)}
+          </div>
+          <div class="mt-0.5 text-xs font-semibold text-slate-600">
+            S1: ${fmtInt(mtdS1)} • S2: ${fmtInt(mtdS2)}
+          </div>
+        </div>
+
+        <div class="bg-white rounded-2xl border border-slate-200 p-4 shadow-card">
+          <div class="text-[11px] font-bold uppercase tracking-wider text-slate-400">YTD Core Segments</div>
+          <div class="mt-1.5 text-sm font-extrabold text-emerald-700">
+            M1: ${fmtInt(ytdM1)} • M3: ${fmtInt(ytdM3)}
+          </div>
+          <div class="mt-0.5 text-xs font-semibold text-slate-600">
+            S1: ${fmtInt(ytdS1)} • S2: ${fmtInt(ytdS2)}
+          </div>
+        </div>
+      `;
+
+      renderAsdSegmentCharts(rows);
+      renderAsdLedgerTable(rows);
+    }
+
+    function renderAsdSegmentCharts(rows) {
+      const m1Mtd = rows.reduce((s, r) => s + num(r.MTD_M1), 0);
+      const m3Mtd = rows.reduce((s, r) => s + num(r.MTD_M3), 0);
+      const s1Mtd = rows.reduce((s, r) => s + num(r.MTD_S1), 0);
+      const s2Mtd = rows.reduce((s, r) => s + num(r.MTD_S2), 0);
+
+      const m1Ytd = rows.reduce((s, r) => s + num(r.YTD_M1), 0);
+      const m3Ytd = rows.reduce((s, r) => s + num(r.YTD_M3), 0);
+      const s1Ytd = rows.reduce((s, r) => s + num(r.YTD_S1), 0);
+      const s2Ytd = rows.reduce((s, r) => s + num(r.YTD_S2), 0);
+
+      const mtdCtx = document.getElementById("mtdSegmentChart").getContext("2d");
+      if (mtdChart) mtdChart.destroy();
+      mtdChart = new Chart(mtdCtx, {
+        type: "bar",
+        data: {
+          labels: ["M1", "M3", "S1", "S2"],
+          datasets: [
+            {
+              label: "MTD TY Volume",
+              data: [m1Mtd, m3Mtd, s1Mtd, s2Mtd],
+              backgroundColor: "#0066CC",
+              borderRadius: 6
+            },
+            {
+              label: "YTD TY Reference",
+              data: [m1Ytd, m3Ytd, s1Ytd, s2Ytd],
+              backgroundColor: "#CBD5E1",
+              borderRadius: 6
+            }
+          ]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          plugins: { legend: { position: "top", labels: { font: { family: "Inter", weight: "600", size: 11 } } } },
+          scales: {
+            y: { beginAtZero: true, grid: { color: "#F1F5F9" } },
+            x: { grid: { display: false } }
+          }
+        }
+      });
+
+      const ytdCtx = document.getElementById("ytdSegmentChart").getContext("2d");
+      if (ytdChart) ytdChart.destroy();
+      ytdChart = new Chart(ytdCtx, {
+        type: "doughnut",
+        data: {
+          labels: ["YTD M1", "YTD M3", "YTD S1", "YTD S2"],
+          datasets: [
+            {
+              data: [m1Ytd, m3Ytd, s1Ytd, s2Ytd],
+              backgroundColor: ["#003366", "#0066CC", "#0F766E", "#38BDF8"],
+              borderWidth: 2,
+              borderColor: "#FFFFFF"
+            }
+          ]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          cutout: "58%",
+          plugins: { legend: { position: "right", labels: { font: { family: "Inter", weight: "600", size: 11 } } } }
+        }
+      });
+    }
+
+    function renderAsdLedgerTable(rows) {
+      document.getElementById("asdTableCountBadge").textContent = `${rows.length} Outlet${rows.length === 1 ? "" : "s"}`;
+      const tbody = document.getElementById("asdLedgerBody");
+
+      if (rows.length === 0) {
+        tbody.innerHTML = `<tr><td colspan="25" class="py-8 text-center text-slate-400">No ASD records match your current filter.</td></tr>`;
+        return;
+      }
+
+      tbody.innerHTML = rows
+        .map((r) => {
+          const target = num(r.Target);
+          const ly = num(r.LY_Total);
+          const ty = num(r.TY_Total);
+          const ach = target > 0 ? (ty / target) * 100 : 0;
+          const mtdGr = ly > 0 ? ((ty - ly) / ly) * 100 : 0;
+          const ytdLy = num(r.YTD_LY_Total);
+          const ytdTy = num(r.YTD_TY_Total);
+          const ytdGr = ytdLy > 0 ? ((ytdTy - ytdLy) / ytdLy) * 100 : 0;
+
+          return `
+            <tr class="hover:bg-slate-50/90 transition">
+              <td class="py-2.5 px-3.5 font-bold text-bajaj-navy whitespace-nowrap">${r["ASD Code"] || ""}</td>
+              <td class="py-2.5 px-3.5 font-semibold text-slate-900 whitespace-nowrap">${r["ASD Name"] || ""}</td>
+              <td class="py-2.5 px-3.5 text-slate-600 whitespace-nowrap">${r["Main Dealer"] || ""}</td>
+              <td class="py-2.5 px-3.5 text-slate-600 whitespace-nowrap">${r["Town"] || ""}</td>
+              <td class="py-2.5 px-3 text-right font-medium text-slate-700">${fmtInt(target)}</td>
+              <td class="py-2.5 px-3 text-right text-slate-500">${fmtInt(ly)}</td>
+              <td class="py-2.5 px-3 text-right font-extrabold text-slate-900">${fmtInt(ty)}</td>
+              <td class="py-2.5 px-3 text-right font-bold text-bajaj-blue">${fmtPct(ach)}</td>
+              <td class="py-2.5 px-3 text-right font-bold ${mtdGr >= 0 ? "text-emerald-600" : "text-rose-600"}">${fmtSignedPct(mtdGr)}</td>
+              <td class="py-2.5 px-3 text-right text-slate-700">${fmtInt(r.MTD_M1)}</td>
+              <td class="py-2.5 px-3 text-right text-slate-700">${fmtInt(r.MTD_M3)}</td>
+              <td class="py-2.5 px-3 text-right text-slate-700">${fmtInt(r.MTD_S1)}</td>
+              <td class="py-2.5 px-3 text-right text-slate-700">${fmtInt(r.MTD_S2)}</td>
+              <td class="py-2.5 px-3 text-right text-slate-500">${fmtInt(ytdLy)}</td>
+              <td class="py-2.5 px-3 text-right font-bold text-slate-800">${fmtInt(ytdTy)}</td>
+              <td class="py-2.5 px-3 text-right font-bold ${ytdGr >= 0 ? "text-emerald-600" : "text-rose-600"}">${fmtSignedPct(ytdGr)}</td>
+              <td class="py-2.5 px-3 text-right text-slate-700">${fmtInt(r.YTD_M1)}</td>
+              <td class="py-2.5 px-3 text-right text-slate-700">${fmtInt(r.YTD_M3)}</td>
+              <td class="py-2.5 px-3 text-right text-slate-700">${fmtInt(r.YTD_S1)}</td>
+              <td class="py-2.5 px-3 text-right text-slate-700">${fmtInt(r.YTD_S2)}</td>
+              <td class="py-2.5 px-3 text-right font-bold text-bajaj-navy">${fmtInt(r.Stock)}</td>
+              <td class="py-2.5 px-3 text-right text-slate-600">${fmtInt(r.Test_Ride_Target)}</td>
+              <td class="py-2.5 px-3 text-right text-slate-600">${fmtInt(r.Enquiry_Target)}</td>
+              <td class="py-2.5 px-3.5 text-slate-700 whitespace-nowrap">${r.Focus_Models || ""}</td>
+              <td class="py-2.5 px-3.5 text-slate-600 whitespace-nowrap">${r.Running_Schemes || ""}</td>
+            </tr>
+          `;
+        })
+        .join("");
+    }
+
+    // =========================================================================
+    // 7. VAHAN ICE & EV DASHBOARD (STRICT SEGMENT & OEM ORDER + 100% BASE MS)
+    // =========================================================================
+    function normalizeSegment(rawSeg) {
+      const u = String(rawSeg || "").trim().toUpperCase();
+      if (activeVahanSubMode === "EV" || u === "EV" || u.includes("ELECTRIC") || u.includes("SCOOTER")) return "EV";
+      if (u.startsWith("M1")) return "M1";
+      if (u.startsWith("M2")) return "M2";
+      if (u.startsWith("M3")) return "M3";
+      if (u.startsWith("S1")) return "S1";
+      if (u.startsWith("S2")) return "S2";
+      return u || "OTHER";
+    }
+
+    function normalizeOem(rawOem) {
+      const u = String(rawOem || "").trim().toUpperCase();
+      if (!u) return "OTHER";
+      if (u === "BAJAJ" || u === "BAL") return "BAL";
+      if (u.startsWith("HERO") || u === "HMCL") return "HERO";
+      if (u.startsWith("TVS")) return "TVS";
+      if (u.startsWith("HOND") || u === "HMSI" || u === "HON") return "HONDA";
+      if (u.startsWith("SUZ")) return "SUZ";
+      if (u.startsWith("AMP")) return "AMPERE";
+      if (u.startsWith("ATH")) return "ATHER";
+      if (u.startsWith("OLA")) return "OLA";
+      if (u === "RE" || u.includes("ROYAL") || u === "ENF") return "RE";
+      if (u.startsWith("YAM")) return "YAMAHA";
+      return STRICT_OEM_ORDER.includes(u) ? u : "OTHER";
+    }
+
+    function sortSegmentsStrict(list) {
+      return [...list].sort((a, b) => {
+        const iA = STRICT_SEGMENT_ORDER.indexOf(a);
+        const iB = STRICT_SEGMENT_ORDER.indexOf(b);
+        return (iA === -1 ? 999 : iA) - (iB === -1 ? 999 : iB) || a.localeCompare(b);
+      });
+    }
+
+    function switchVahanSubMode(mode) {
+      activeVahanSubMode = mode;
+      const isIce = mode === "ICE";
+      document.getElementById("vahanSubBadge").textContent = isIce ? "VAHAN ICE" : "VAHAN EV";
+      document.getElementById("subBtnIce").className = isIce
+        ? "px-3.5 py-1.5 rounded-lg text-xs font-bold bg-bajaj-navy text-white shadow-sm transition cursor-pointer"
+        : "px-3.5 py-1.5 rounded-lg text-xs font-bold text-slate-600 hover:text-slate-900 transition cursor-pointer";
+      document.getElementById("subBtnEv").className = !isIce
+        ? "px-3.5 py-1.5 rounded-lg text-xs font-bold bg-bajaj-navy text-white shadow-sm transition cursor-pointer"
+        : "px-3.5 py-1.5 rounded-lg text-xs font-bold text-slate-600 hover:text-slate-900 transition cursor-pointer";
+
+      populateVahanFilters();
+      renderVahanDashboard();
+    }
+
+    function getVahanRawRows() {
+      const base = activeVahanSubMode === "ICE" ? vahanIceRows : vahanEvRows;
+      if (lockedDealerCode) {
+        const matched = base.filter((r) => String(r.Dealer_Code || "").trim() === lockedDealerCode);
+        if (matched.length > 0) return matched;
+      }
+      return base;
+    }
+
+    function populateVahanFilters() {
+      const rows = getVahanRawRows();
+
+      const cities = [...new Set(rows.map((r) => String(r.City || "").trim()).filter(Boolean))].sort();
+      document.getElementById("vahanCitySelect").innerHTML =
+        `<option value="ALL">All Cities / RTOs</option>` +
+        cities.map((c) => `<option value="${c}">${c}</option>`).join("");
+
+      const dealers = [...new Set(rows.map((r) => String(r.Dealer_Code || "").trim()).filter(Boolean))].sort();
+      document.getElementById("vahanDealerSelect").innerHTML =
+        `<option value="ALL">All Dealers</option>` +
+        dealers.map((d) => `<option value="${d}">${d}</option>`).join("");
+
+      const presentSegs = [...new Set(rows.map((r) => normalizeSegment(r.Segment)).filter(Boolean))];
+      const orderedSegs = sortSegmentsStrict(presentSegs);
+      document.getElementById("vahanSegmentSelect").innerHTML =
+        `<option value="ALL">All (${orderedSegs.join(", ")})</option>` +
+        orderedSegs.map((s) => `<option value="${s}">${s}</option>`).join("");
+
+      document.getElementById("vahanOemSelect").innerHTML =
+        `<option value="ALL">All OEMs (Fixed Order)</option>` +
+        STRICT_OEM_ORDER.map((o) => `<option value="${o}">${o}</option>`).join("");
+    }
+
+    function resetVahanFilters() {
+      document.getElementById("vahanYearSelect").value = "ALL";
+      document.getElementById("vahanCitySelect").value = "ALL";
+      document.getElementById("vahanDealerSelect").value = "ALL";
+      document.getElementById("vahanSegmentSelect").value = "ALL";
+      document.getElementById("vahanOemSelect").value = "ALL";
+      document.getElementById("vahanPeriodSelect").value = "ALL_MONTHS";
+      document.getElementById("vahanSearchInput").value = "";
+      renderVahanDashboard();
+    }
+
+    function getSelectedVahanMonths() {
+      const p = document.getElementById("vahanPeriodSelect")?.value || "ALL_MONTHS";
+      if (p === "ALL_MONTHS") return VAHAN_MONTHS;
+      if (p === "YTD") return VAHAN_YTD_MONTHS;
+      return [p];
+    }
+
+    function computeVahanMetrics(row, months) {
+      let vol = 0, ind = 0, msSum = 0, msCnt = 0;
+      months.forEach((m) => {
+        const mVol = num(row[`${m}_VOL`]);
+        const mInd = num(row[`${m}_IND`]);
+        const rawMs = row[`${m}_MS`];
+        vol += mVol;
+        ind += mInd;
+
+        if (rawMs !== undefined && rawMs !== null && String(rawMs).trim() !== "") {
+          let val = num(rawMs);
+          if (val > 0 && val <= 1) val = val * 100;
+          msSum += val;
+          msCnt++;
+        } else if (mInd > 0) {
+          msSum += (mVol / mInd) * 100;
+          msCnt++;
+        }
+      });
+      return { vol, ind, ms: msCnt > 0 ? msSum / msCnt : 0 };
+    }
+
+    function renderVahanDashboard() {
+      const rows = getVahanRawRows();
+      const months = getSelectedVahanMonths();
+
+      const yrVal = document.getElementById("vahanYearSelect")?.value || "ALL";
+      const cityVal = document.getElementById("vahanCitySelect")?.value || "ALL";
+      const dealerVal = document.getElementById("vahanDealerSelect")?.value || "ALL";
+      const segVal = document.getElementById("vahanSegmentSelect")?.value || "ALL";
+      const oemVal = document.getElementById("vahanOemSelect")?.value || "ALL";
+      const focusOem = oemVal !== "ALL" ? oemVal : "BAL";
+
+      const scopedRows = rows.filter((r) => {
+        if (yrVal !== "ALL" && String(r.Year || "").trim() !== yrVal) return false;
+        if (cityVal !== "ALL" && String(r.City || "").trim() !== cityVal) return false;
+        if (dealerVal !== "ALL" && String(r.Dealer_Code || "").trim() !== dealerVal) return false;
+        if (segVal !== "ALL" && normalizeSegment(r.Segment) !== segVal) return false;
+        return true;
+      });
+
+      // Deduplicate Industry (_IND) per City + Dealer_Code + Year + Segment
+      const dedupInd = new Map();
+      scopedRows.forEach((r) => {
+        const key = `${String(r.City || "").trim()}|${String(r.Dealer_Code || "").trim()}|${String(r.Year || "").trim()}|${normalizeSegment(r.Segment)}`;
+        const mInd = computeVahanMetrics(r, months).ind;
+        if (!dedupInd.has(key) || mInd > dedupInd.get(key)) {
+          dedupInd.set(key, mInd);
+        }
+      });
+
+      let totalIndustry = 0;
+      dedupInd.forEach((v) => { totalIndustry += v; });
+
+      const mapped = scopedRows
+        .map((r) => {
+          const m = computeVahanMetrics(r, months);
+          return {
+            city: String(r.City || "").trim(),
+            dealerCode: String(r.Dealer_Code || "").trim(),
+            oem: normalizeOem(r.OEM),
+            segment: normalizeSegment(r.Segment),
+            model: String(r.Model || "").trim(),
+            year: String(r.Year || "").trim(),
+            ind: m.ind,
+            vol: m.vol,
+            ms: m.ms
+          };
+        })
+        .filter((rec) => oemVal === "ALL" || rec.oem === oemVal);
+
+      const totalScopedVol = mapped.reduce((s, r) => s + r.vol, 0);
+      const focusVol = mapped.filter((r) => r.oem === focusOem).reduce((s, r) => s + r.vol, 0);
+      const activeVol = oemVal !== "ALL" ? totalScopedVol : focusVol;
+      const denom = Math.max(totalIndustry, totalScopedVol, 1);
+      const sharePct = (activeVol / denom) * 100;
+
+      // Top OEM in scope
+      const rankedOems = STRICT_OEM_ORDER.map((o) => ({
+        oem: o,
+        vol: mapped.filter((r) => r.oem === o).reduce((s, r) => s + r.vol, 0)
+      })).sort((a, b) => b.vol - a.vol);
+      const topOem = rankedOems[0] && rankedOems[0].vol > 0 ? rankedOems[0] : { oem: "—", vol: 0 };
+
+      document.getElementById("vahanKpiGrid").innerHTML = `
+        <div class="bg-white rounded-2xl border border-slate-200 p-4 shadow-card">
+          <div class="text-[11px] font-bold uppercase tracking-wider text-slate-400">Market Industry (_IND)</div>
+          <div class="mt-1.5 text-2xl font-extrabold text-slate-900">${fmtInt(totalIndustry)}</div>
+          <div class="mt-1 text-xs text-slate-500">Deduplicated segment total</div>
+        </div>
+
+        <div class="bg-white rounded-2xl border border-slate-200 p-4 shadow-card">
+          <div class="text-[11px] font-bold uppercase tracking-wider text-slate-400">${focusOem} Volume (_VOL)</div>
+          <div class="mt-1.5 text-2xl font-extrabold text-bajaj-blue">${fmtInt(activeVol)}</div>
+          <div class="mt-1 text-xs text-slate-500">Selected period registrations</div>
+        </div>
+
+        <div class="bg-white rounded-2xl border border-slate-200 p-4 shadow-card">
+          <div class="text-[11px] font-bold uppercase tracking-wider text-slate-400">${focusOem} Market Share</div>
+          <div class="mt-1.5 text-2xl font-extrabold text-bajaj-navy">${fmtPct(sharePct, 2)}</div>
+          <div class="mt-1 text-xs text-slate-500">100% industry base calculation</div>
+        </div>
+
+        <div class="bg-white rounded-2xl border border-slate-200 p-4 shadow-card">
+          <div class="text-[11px] font-bold uppercase tracking-wider text-slate-400">Volume Leader</div>
+          <div class="mt-1.5 text-2xl font-extrabold text-emerald-700">${topOem.oem}</div>
+          <div class="mt-1 text-xs text-slate-500">${fmtInt(topOem.vol)} units in scope</div>
+        </div>
+      `;
+
+      renderVahanCharts(scopedRows, mapped, focusOem, denom);
+      renderVahanTable(mapped);
+    }
+
+    function renderVahanCharts(scopedRows, mapped, focusOem, denom) {
+      const presentSegs = [...new Set(scopedRows.map((r) => normalizeSegment(r.Segment)))];
+      const orderedSegs = sortSegmentsStrict(presentSegs.length > 0 ? presentSegs : ["M1", "M2", "M3", "S1", "S2"]);
+      const months = getSelectedVahanMonths();
+
+      const segIndSeries = orderedSegs.map((seg) => {
+        const seen = new Map();
+        scopedRows
+          .filter((r) => normalizeSegment(r.Segment) === seg)
+          .forEach((r) => {
+            const k = `${r.City}|${r.Dealer_Code}|${r.Year}|${seg}`;
+            const v = computeVahanMetrics(r, months).ind;
+            if (!seen.has(k) || v > seen.get(k)) seen.set(k, v);
+          });
+        let sum = 0;
+        seen.forEach((v) => { sum += v; });
+        return sum;
+      });
+
+      const segFocusVolSeries = orderedSegs.map((seg) =>
+        mapped.filter((r) => r.segment === seg && r.oem === focusOem).reduce((s, r) => s + r.vol, 0)
+      );
+
+      const segCtx = document.getElementById("vahanSegChart").getContext("2d");
+      if (vahanSegChart) vahanSegChart.destroy();
+      vahanSegChart = new Chart(segCtx, {
+        type: "bar",
+        data: {
+          labels: orderedSegs,
+          datasets: [
+            {
+              label: "Industry (_IND)",
+              data: segIndSeries,
+              backgroundColor: "#CBD5E1",
+              borderRadius: 6
+            },
+            {
+              label: `${focusOem} Volume (_VOL)`,
+              data: segFocusVolSeries,
+              backgroundColor: "#0066CC",
+              borderRadius: 6
+            }
+          ]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          plugins: { legend: { position: "top", labels: { font: { family: "Inter", weight: "600", size: 11 } } } },
+          scales: {
+            y: { beginAtZero: true, grid: { color: "#F1F5F9" } },
+            x: { grid: { display: false } }
+          }
+        }
+      });
+
+      const oemShares = STRICT_OEM_ORDER.map((oem) => {
+        const v = mapped.filter((r) => r.oem === oem).reduce((s, r) => s + r.vol, 0);
+        return Number(((v / Math.max(denom, 1)) * 100).toFixed(2));
+      });
+
+      const oemCtx = document.getElementById("vahanOemChart").getContext("2d");
+      if (vahanOemChart) vahanOemChart.destroy();
+      vahanOemChart = new Chart(oemCtx, {
+        type: "bar",
+        data: {
+          labels: STRICT_OEM_ORDER,
+          datasets: [
+            {
+              label: "Market Share (_MS %)",
+              data: oemShares,
+              backgroundColor: STRICT_OEM_ORDER.map((o) => (o === "BAL" ? "#003366" : "#60A5FA")),
+              borderRadius: 6
+            }
+          ]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          plugins: { legend: { display: false } },
+          scales: {
+            y: { beginAtZero: true, grid: { color: "#F1F5F9" }, ticks: { callback: (v) => v + "%" } },
+            x: { grid: { display: false } }
+          }
+        }
+      });
+    }
+
+    function sortVahanColumn(field) {
+      if (vahanSort.field === field) {
+        vahanSort.dir = vahanSort.dir === "asc" ? "desc" : "asc";
+      } else {
+        vahanSort.field = field;
+        vahanSort.dir = ["city", "dealerCode", "oem", "segment", "model", "year"].includes(field) ? "asc" : "desc";
+      }
+      renderVahanTable(lastVahanRows);
+    }
+
+    function renderVahanTable(records = lastVahanRows) {
+      lastVahanRows = records;
+      const q = (document.getElementById("vahanSearchInput")?.value || "").trim().toLowerCase();
+
+      const filtered = records.filter((r) => {
+        if (!q) return true;
+        return `${r.city} ${r.dealerCode} ${r.oem} ${r.segment} ${r.model} ${r.year}`.toLowerCase().includes(q);
+      });
+
+      const mult = vahanSort.dir === "asc" ? 1 : -1;
+      const sorted = [...filtered].sort((a, b) => {
+        const f = vahanSort.field;
+        if (f === "segment") {
+          const iA = STRICT_SEGMENT_ORDER.indexOf(a.segment);
+          const iB = STRICT_SEGMENT_ORDER.indexOf(b.segment);
+          return ((iA === -1 ? 999 : iA) - (iB === -1 ? 999 : iB)) * mult;
+        }
+        if (f === "oem") {
+          const iA = STRICT_OEM_ORDER.indexOf(a.oem);
+          const iB = STRICT_OEM_ORDER.indexOf(b.oem);
+          return ((iA === -1 ? 999 : iA) - (iB === -1 ? 999 : iB)) * mult;
+        }
+        if (typeof a[f] === "number" && typeof b[f] === "number") {
+          return (a[f] - b[f]) * mult;
+        }
+        return String(a[f] || "").localeCompare(String(b[f] || "")) * mult;
+      });
+
+      document.getElementById("vahanTableMeta").textContent =
+        `Showing ${sorted.length} rows • Sorted by ${vahanSort.field} (${vahanSort.dir.toUpperCase()})`;
+
+      const tbody = document.getElementById("vahanBreakdownBody");
+      if (sorted.length === 0) {
+        tbody.innerHTML = `<tr><td colspan="9" class="py-8 text-center text-slate-400">No Vahan rows match current filters.</td></tr>`;
+        return;
+      }
+
+      tbody.innerHTML = sorted
+        .map((r) => {
+          const isBal = r.oem === "BAL";
+          return `
+            <tr class="hover:bg-slate-50 transition">
+              <td class="py-2.5 px-4 font-medium text-slate-800 whitespace-nowrap">${r.city}</td>
+              <td class="py-2.5 px-4 font-mono text-xs font-semibold text-slate-600 whitespace-nowrap">${r.dealerCode}</td>
+              <td class="py-2.5 px-4 whitespace-nowrap">
+                <span class="px-2 py-0.5 rounded-md text-xs font-bold ${isBal ? "bg-bajaj-sky text-bajaj-navy border border-blue-200" : "bg-slate-100 text-slate-700"}">${r.oem}</span>
+              </td>
+              <td class="py-2.5 px-4 font-semibold text-slate-700 whitespace-nowrap">${r.segment}</td>
+              <td class="py-2.5 px-4 font-bold text-slate-900 whitespace-nowrap">${r.model}</td>
+              <td class="py-2.5 px-4 text-slate-600 whitespace-nowrap">${r.year}</td>
+              <td class="py-2.5 px-4 text-right text-slate-600">${fmtInt(r.ind)}</td>
+              <td class="py-2.5 px-4 text-right font-extrabold text-slate-900">${fmtInt(r.vol)}</td>
+              <td class="py-2.5 px-4 text-right font-bold text-bajaj-navy">${fmtPct(r.ms, 2)}</td>
+            </tr>
+          `;
+        })
+        .join("");
+    }
+
+    // =========================================================================
+    // 8. LIVE SHEET SYNC, EXCEL/CSV UPLOAD & WHATSAPP DIRECTORY
+    // =========================================================================
+    function toggleFeedDrawer() {
+      const drawer = document.getElementById("feedConfigDrawer");
+      drawer.classList.toggle("hidden");
+      if (!drawer.classList.contains("hidden")) {
+        document.getElementById("cfgAsdUrl").value = localStorage.getItem(LS_ASD_URL) || DEFAULT_ASD_CSV;
+        document.getElementById("cfgIceUrl").value = localStorage.getItem(LS_ICE_URL) || DEFAULT_ICE_CSV;
+        document.getElementById("cfgEvUrl").value = localStorage.getItem(LS_EV_URL) || DEFAULT_EV_CSV;
+
+        const base = getBaseUrlWithoutQuery();
+        document.getElementById("adminLinkPreview").textContent = `${base}?admin=1`;
+        document.getElementById("dealer10210Preview").textContent = `${base}?dealer=10210`;
+        document.getElementById("dealer13135Preview").textContent = `${base}?dealer=13135`;
+        renderWhatsAppDirectory();
+      }
+    }
+
+    function resetFeedConfig() {
+      localStorage.removeItem(LS_ASD_URL);
+      localStorage.removeItem(LS_ICE_URL);
+      localStorage.removeItem(LS_EV_URL);
+      document.getElementById("cfgAsdUrl").value = DEFAULT_ASD_CSV;
+      document.getElementById("cfgIceUrl").value = DEFAULT_ICE_CSV;
+      document.getElementById("cfgEvUrl").value = DEFAULT_EV_CSV;
+      showToast("Reset feed URLs to defaults.", "info");
+    }
+
+    function saveFeedConfigAndSync() {
+      const asdUrl = document.getElementById("cfgAsdUrl").value.trim();
+      const iceUrl = document.getElementById("cfgIceUrl").value.trim();
+      const evUrl = document.getElementById("cfgEvUrl").value.trim();
+      if (asdUrl) localStorage.setItem(LS_ASD_URL, asdUrl);
+      if (iceUrl) localStorage.setItem(LS_ICE_URL, iceUrl);
+      if (evUrl) localStorage.setItem(LS_EV_URL, evUrl);
+      syncAllLiveSources(true);
+    }
+
+    function parseCsvEndpoint(url) {
+      return new Promise((resolve) => {
+        Papa.parse(url, {
+          download: true,
+          header: true,
+          skipEmptyLines: true,
+          complete: (res) => resolve(res.data || []),
+          error: () => resolve([])
+        });
+      });
+    }
+
+    async function syncAllLiveSources(notifyUser = false) {
+      const asdUrl = localStorage.getItem(LS_ASD_URL) || DEFAULT_ASD_CSV;
+      const iceUrl = localStorage.getItem(LS_ICE_URL) || DEFAULT_ICE_CSV;
+      const evUrl = localStorage.getItem(LS_EV_URL) || DEFAULT_EV_CSV;
+
+      const [liveAsd, liveIce, liveEv] = await Promise.all([
+        parseCsvEndpoint(asdUrl),
+        parseCsvEndpoint(iceUrl),
+        parseCsvEndpoint(evUrl)
+      ]);
+
+      let updatedAny = false;
+      const cleanAsd = liveAsd.filter((r) => String(r["ASD Code"] || r["ASD Name"] || "").trim() !== "");
+      if (cleanAsd.length > 0) {
+        asdRows = cleanAsd;
+        updatedAny = true;
+      }
+
+      const cleanIce = liveIce.filter((r) => String(r.OEM || r.Model || r.City || "").trim() !== "");
+      if (cleanIce.length > 0) {
+        vahanIceRows = cleanIce;
+        updatedAny = true;
+      }
+
+      const cleanEv = liveEv.filter((r) => String(r.OEM || r.Model || r.City || "").trim() !== "");
+      if (cleanEv.length > 0) {
+        vahanEvRows = cleanEv;
+        updatedAny = true;
+      }
+
+      populateVahanFilters();
+      renderAsdDashboard();
+      renderVahanDashboard();
+      renderWhatsAppDirectory();
+
+      if (notifyUser) {
+        if (updatedAny) {
+          showToast("Synced live Google Sheet data.", "success");
+        } else {
+          showToast("Showing preloaded dataset (live sheet unreachable or private).", "warning");
+        }
+      }
+    }
+
+    function handleWorkbookUpload(event) {
+      const file = event.target.files[0];
+      if (!file) return;
+
+      const reader = new FileReader();
+      reader.onload = (e) => {
+        try {
+          const workbook = XLSX.read(new Uint8Array(e.target.result), { type: "array" });
+          const names = workbook.SheetNames || [];
+          let loaded = false;
+
+          const asdSheet = names.find((n) => n.toLowerCase().includes("asd") || n.toLowerCase().includes("live"));
+          const iceSheet = names.find((n) => n.toLowerCase().includes("ice"));
+          const evSheet = names.find((n) => n.toLowerCase().includes("ev"));
+
+          if (asdSheet) {
+            const rows = XLSX.utils.sheet_to_json(workbook.Sheets[asdSheet], { defval: "" }).filter((r) => r["ASD Code"] || r["ASD Name"]);
+            if (rows.length > 0) { asdRows = rows; loaded = true; }
+          }
+          if (iceSheet) {
+            const rows = XLSX.utils.sheet_to_json(workbook.Sheets[iceSheet], { defval: "" }).filter((r) => r.OEM || r.Model || r.City);
+            if (rows.length > 0) { vahanIceRows = rows; loaded = true; }
+          }
+          if (evSheet) {
+            const rows = XLSX.utils.sheet_to_json(workbook.Sheets[evSheet], { defval: "" }).filter((r) => r.OEM || r.Model || r.City);
+            if (rows.length > 0) { vahanEvRows = rows; loaded = true; }
+          }
+
+          // Fallback for single-sheet CSV/Excel files
+          if (!loaded && names.length > 0) {
+            const rows = XLSX.utils.sheet_to_json(workbook.Sheets[names[0]], { defval: "" });
+            if (rows.length > 0) {
+              if (rows[0]["ASD Code"] || rows[0]["ASD Name"]) {
+                asdRows = rows;
+                loaded = true;
+              } else if (activePrimaryTab === "vahan") {
+                if (activeVahanSubMode === "ICE") vahanIceRows = rows;
+                else vahanEvRows = rows;
+                loaded = true;
+              }
+            }
+          }
+
+          if (loaded) {
+            populateVahanFilters();
+            renderAsdDashboard();
+            renderVahanDashboard();
+            renderWhatsAppDirectory();
+            showToast(`Loaded "${file.name}" successfully.`, "success");
+          } else {
+            showToast("No matching ASD or Vahan columns found in file.", "warning");
+          }
+        } catch (err) {
+          console.error(err);
+          showToast("Could not parse uploaded file.", "error");
+        }
+      };
+      reader.readAsArrayBuffer(file);
+      event.target.value = "";
+    }
+
+    function renderWhatsAppDirectory() {
+      const tbody = document.getElementById("whatsappDirectoryBody");
+      const base = getBaseUrlWithoutQuery();
+      document.getElementById("shareCountLabel").textContent = `${asdRows.length} ASDs`;
+
+      tbody.innerHTML = asdRows
+        .map((r) => {
+          const code = String(r["ASD Code"] || "").trim();
+          const name = String(r["ASD Name"] || "").trim();
+          const dealer = String(r["Main Dealer"] || "").trim();
+          const town = String(r["Town"] || "").trim();
+          const link = `${base}?asd=${encodeURIComponent(code)}`;
+          const waMsg = encodeURIComponent(`*Bajaj Auto Daily ASD Tracker*\n*${name}* (${code}) — ${town}\nView Live Scorecard: ${link}`);
+
+          return `
+            <tr class="hover:bg-slate-50 transition">
+              <td class="py-2 px-3.5 font-bold text-bajaj-navy whitespace-nowrap">${code}</td>
+              <td class="py-2 px-3.5 font-semibold text-slate-900 whitespace-nowrap">${name}</td>
+              <td class="py-2 px-3.5 text-slate-600 whitespace-nowrap">${dealer}</td>
+              <td class="py-2 px-3.5 text-slate-600 whitespace-nowrap">${town}</td>
+              <td class="py-2 px-3.5 text-right whitespace-nowrap">
+                <div class="inline-flex items-center gap-1.5">
+                  <button onclick="copyTextToClipboard('${link}', 'Copied link for ${name} (${code})')" class="px-2.5 py-1 rounded-lg text-[11px] font-bold bg-slate-100 hover:bg-slate-200 text-slate-700 transition cursor-pointer">
+                    Copy Link
+                  </button>
+                  <a href="https://wa.me/?text=${waMsg}" target="_blank" rel="noopener noreferrer" class="px-2.5 py-1 rounded-lg text-[11px] font-bold bg-emerald-600 hover:bg-emerald-700 text-white transition">
+                    WhatsApp
+                  </a>
+                </div>
+              </td>
+            </tr>
+          `;
+        })
+        .join("");
+    }
+
+    // =========================================================================
+    // 9. BOOTSTRAP
+    // =========================================================================
+    window.addEventListener("DOMContentLoaded", () => {
+      populateVahanFilters();
+      applyUrlRouting();
+      renderAsdDashboard();
+      renderVahanDashboard();
+      syncAllLiveSources(false);
+    });
+  </script>
+</body>
+</html>
