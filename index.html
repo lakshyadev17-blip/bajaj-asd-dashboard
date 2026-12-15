@@ -1,0 +1,879 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Bajaj Auto — Daily ASD &amp; Vahan Live Tracker</title>
+  <script src="https://cdn.jsdelivr.net/npm/papaparse@5.4.1/papaparse.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+  <style>
+    :root {
+      --bg: #0b1120;
+      --surface: #111827;
+      --surface-2: #1e293b;
+      --border: #334155;
+      --text: #f8fafc;
+      --muted: #94a3b8;
+      --primary: #3b82f6;
+      --primary-hover: #2563eb;
+      --accent: #06b6d4;
+      --success: #10b981;
+      --warning: #f59e0b;
+      --danger: #ef4444;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.5;
+      padding: 20px;
+    }
+    .container { max-width: 1380px; margin: 0 auto; }
+    header {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 16px;
+      padding-bottom: 18px;
+      border-bottom: 1px solid var(--border);
+      margin-bottom: 20px;
+    }
+    .brand-title { font-size: 1.45rem; font-weight: 700; color: #fff; }
+    .brand-sub { font-size: 0.88rem; color: var(--muted); margin-top: 2px; }
+    .badge {
+      display: inline-block;
+      padding: 4px 10px;
+      border-radius: 999px;
+      font-size: 0.78rem;
+      font-weight: 600;
+      background: rgba(59, 130, 246, 0.16);
+      color: #60a5fa;
+      border: 1px solid rgba(59, 130, 246, 0.35);
+    }
+    .tabs {
+      display: flex;
+      gap: 10px;
+      margin-bottom: 20px;
+      flex-wrap: wrap;
+    }
+    .tab-btn {
+      background: var(--surface);
+      color: var(--muted);
+      border: 1px solid var(--border);
+      padding: 10px 18px;
+      border-radius: 8px;
+      font-size: 0.92rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all 0.15s ease;
+    }
+    .tab-btn:hover { color: #fff; border-color: #475569; }
+    .tab-btn.active {
+      background: var(--primary);
+      color: #fff;
+      border-color: var(--primary);
+    }
+    .grid-kpi {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+      gap: 14px;
+      margin-bottom: 22px;
+    }
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 16px 18px;
+    }
+    .kpi-label { font-size: 0.8rem; color: var(--muted); text-transform: uppercase; letter-spacing: 0.04em; }
+    .kpi-value { font-size: 1.65rem; font-weight: 700; margin-top: 6px; color: #fff; }
+    .kpi-sub { font-size: 0.8rem; color: var(--muted); margin-top: 4px; }
+    .pos { color: var(--success); }
+    .neg { color: var(--danger); }
+    .warn { color: var(--warning); }
+
+    .controls {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 12px;
+      align-items: center;
+      margin-bottom: 18px;
+      background: var(--surface);
+      padding: 14px 16px;
+      border-radius: 10px;
+      border: 1px solid var(--border);
+    }
+    .control-group { display: flex; flex-direction: column; gap: 4px; }
+    .control-group label { font-size: 0.75rem; color: var(--muted); font-weight: 600; }
+    select, input {
+      background: var(--surface-2);
+      color: #fff;
+      border: 1px solid var(--border);
+      border-radius: 7px;
+      padding: 7px 11px;
+      font-size: 0.88rem;
+      outline: none;
+    }
+    select:focus, input:focus { border-color: var(--primary); }
+
+    .grid-charts {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(460px, 1fr));
+      gap: 18px;
+      margin-bottom: 22px;
+    }
+    .chart-box {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 16px;
+      min-height: 330px;
+    }
+    .chart-title { font-size: 0.98rem; font-weight: 600; margin-bottom: 12px; color: #e2e8f0; }
+    .canvas-wrap { position: relative; height: 270px; width: 100%; }
+
+    .table-wrap {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      overflow-x: auto;
+      margin-bottom: 22px;
+    }
+    .table-header {
+      padding: 14px 18px;
+      border-bottom: 1px solid var(--border);
+      font-weight: 600;
+      font-size: 0.98rem;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+    table { width: 100%; border-collapse: collapse; font-size: 0.86rem; }
+    th, td { padding: 10px 14px; text-align: left; border-bottom: 1px solid rgba(51, 65, 85, 0.55); white-space: nowrap; }
+    th { background: var(--surface-2); color: #cbd5e1; font-weight: 600; position: sticky; top: 0; }
+    tr:hover td { background: rgba(30, 41, 59, 0.55); }
+    .num { text-align: right; font-variant-numeric: tabular-nums; }
+    .hidden { display: none !important; }
+    #loader {
+      text-align: center;
+      padding: 48px 20px;
+      color: var(--muted);
+      font-size: 1rem;
+    }
+    .pill-oem {
+      padding: 2px 8px;
+      border-radius: 6px;
+      font-weight: 600;
+      font-size: 0.78rem;
+      background: var(--surface-2);
+    }
+    .pill-bal { background: rgba(59, 130, 246, 0.22); color: #60a5fa; border: 1px solid rgba(59, 130, 246, 0.4); }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header>
+      <div>
+        <div class="brand-title" id="pageTitle">Bajaj Auto — Network Performance Dashboard</div>
+        <div class="brand-sub" id="pageSubtitle">Loading live Google Sheet data...</div>
+      </div>
+      <div>
+        <span class="badge" id="roleBadge">ROLE: DETECTING...</span>
+      </div>
+    </header>
+
+    <!-- Navigation Tabs (Vahan tab shown ONLY for Main Dealer & Admin) -->
+    <div class="tabs" id="navTabs">
+      <button class="tab-btn active" data-tab="retail" onclick="switchTab('retail')">Daily Retail &amp; ASD Tracker</button>
+      <button class="tab-btn hidden" id="vahanTabBtn" data-tab="vahan" onclick="switchTab('vahan')">Vahan Market Share (ICE &amp; EV)</button>
+    </div>
+
+    <div id="loader">Fetching live tracker &amp; Vahan market share feeds...</div>
+
+    <!-- TAB 1: DAILY RETAIL & ASD TRACKER -->
+    <div id="retailSection" class="hidden">
+      <div class="grid-kpi" id="retailKpis"></div>
+
+      <div class="controls">
+        <div class="control-group" id="dealerFilterWrap">
+          <label>Main Dealer</label>
+          <select id="retailDealerFilter" onchange="renderRetail()">
+            <option value="ALL">All Main Dealers</option>
+          </select>
+        </div>
+        <div class="control-group">
+          <label>Search ASD / Town</label>
+          <input type="text" id="retailSearch" placeholder="e.g. Doiwala, Haridwar..." oninput="renderRetail()" />
+        </div>
+      </div>
+
+      <div class="table-wrap">
+        <div class="table-header">
+          <span>ASD &amp; Branch Retail Performance</span>
+          <span id="retailRowCount" style="font-size:0.8rem;color:var(--muted);"></span>
+        </div>
+        <table>
+          <thead>
+            <tr>
+              <th>Code</th>
+              <th>ASD / Branch Name</th>
+              <th>Main Dealer</th>
+              <th>Town</th>
+              <th class="num">Target</th>
+              <th class="num">LY MTD</th>
+              <th class="num">TY MTD</th>
+              <th class="num">Ach %</th>
+              <th class="num">Growth %</th>
+              <th class="num">YTD LY</th>
+              <th class="num">YTD TY</th>
+              <th class="num">YTD Gr %</th>
+              <th class="num">Stock</th>
+              <th>Focus Models</th>
+            </tr>
+          </thead>
+          <tbody id="retailTableBody"></tbody>
+        </table>
+      </div>
+    </div>
+
+    <!-- TAB 2: VAHAN MARKET SHARE (MAIN DEALER & ADMIN ONLY) -->
+    <div id="vahanSection" class="hidden">
+      <div class="controls">
+        <div class="control-group">
+          <label>Segment Category</label>
+          <select id="vahanCategory" onchange="onVahanCategoryChange()">
+            <option value="ICE">ICE Motorcycles (M1 / M3 / S1 / S2)</option>
+            <option value="EV">Electric Scooters (EV)</option>
+          </select>
+        </div>
+        <div class="control-group">
+          <label>City / Cluster</label>
+          <select id="vahanCityFilter" onchange="renderVahan()"></select>
+        </div>
+        <div class="control-group" id="vahanDealerWrap">
+          <label>Dealer Code</label>
+          <select id="vahanDealerFilter" onchange="renderVahan()"></select>
+        </div>
+        <div class="control-group" id="vahanSegWrap">
+          <label>Sub-Segment</label>
+          <select id="vahanSubSegFilter" onchange="renderVahan()">
+            <option value="ALL">All Sub-Segments</option>
+          </select>
+        </div>
+        <div class="control-group">
+          <label>Comparison Period</label>
+          <select id="vahanPeriodMode" onchange="renderVahan()">
+            <option value="YTD">FY 26-27 YTD vs FY 25-26 YTD (Apr–Nov)</option>
+            <option value="LATEST">Latest Month (Nov FY 26-27 vs Nov FY 25-26)</option>
+          </select>
+        </div>
+      </div>
+
+      <div class="grid-kpi" id="vahanKpis"></div>
+
+      <div class="grid-charts">
+        <div class="chart-box">
+          <div class="chart-title" id="oemChartTitle">OEM Market Share Comparison (FY 26-27 vs FY 25-26)</div>
+          <div class="canvas-wrap"><canvas id="oemShareChart"></canvas></div>
+        </div>
+        <div class="chart-box">
+          <div class="chart-title" id="modelChartTitle">Model-Level Trend (FY 26-27 Monthly Trajectory)</div>
+          <div class="canvas-wrap"><canvas id="modelTrendChart"></canvas></div>
+        </div>
+      </div>
+
+      <div class="table-wrap">
+        <div class="table-header">
+          <span id="vahanOemTableTitle">OEM Market Share Matrix</span>
+        </div>
+        <table>
+          <thead>
+            <tr>
+              <th>OEM</th>
+              <th class="num">FY 24-25 Avg MS</th>
+              <th class="num">FY 25-26 Period MS</th>
+              <th class="num">FY 26-27 Period MS</th>
+              <th class="num">YoY Shift (bps / %)</th>
+              <th class="num" id="evVolColHeader">FY 26-27 Volume</th>
+            </tr>
+          </thead>
+          <tbody id="vahanOemBody"></tbody>
+        </table>
+      </div>
+
+      <div class="table-wrap">
+        <div class="table-header">
+          <span id="vahanModelTableTitle">Model-Level Performance Breakdown (FY 26-27 vs FY 25-26)</span>
+        </div>
+        <table>
+          <thead>
+            <tr>
+              <th>OEM</th>
+              <th>Sub-Seg</th>
+              <th>Model</th>
+              <th class="num">Apr</th>
+              <th class="num">May</th>
+              <th class="num">Jun</th>
+              <th class="num">Jul</th>
+              <th class="num">Aug</th>
+              <th class="num">Sep</th>
+              <th class="num">Oct</th>
+              <th class="num">Nov</th>
+              <th class="num">FY 26-27 Avg</th>
+              <th class="num">FY 25-26 Avg</th>
+              <th class="num">YoY Change</th>
+            </tr>
+          </thead>
+          <tbody id="vahanModelBody"></tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const SHEET_ID = "1DupZ3TNeY3Eoiy9mXd3yunxuG8V-w1ZXRi2zmTJhph0";
+    const gvizCsvUrl = (sheetName) =>
+      `https://docs.google.com/spreadsheets/d/${SHEET_ID}/gviz/tq?tqx=out:csv&sheet=${encodeURIComponent(sheetName)}`;
+
+    const params = new URLSearchParams(window.location.search);
+    const paramAdmin = params.get("admin");
+    const paramDealer = params.get("dealer");
+    const paramAsd = params.get("asd");
+    const paramTab = params.get("tab");
+
+    // Role Resolution: Admin -> Main Dealer -> ASD
+    let role = "ADMIN";
+    if (paramAsd) role = "ASD";
+    else if (paramDealer) role = "DEALER";
+    else if (paramAdmin) role = "ADMIN";
+
+    let retailData = [];
+    let vahanIceData = [];
+    let vahanEvData = [];
+    let oemChartInstance = null;
+    let modelChartInstance = null;
+
+    const MONTHS_YTD = ["Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov"];
+
+    function parseNum(v) {
+      if (v === null || v === undefined || v === "") return 0;
+      const cleaned = String(v).replace(/[%+,]/g, "").trim();
+      const n = parseFloat(cleaned);
+      return isNaN(n) ? 0 : n;
+    }
+
+    function hasVal(v) {
+      return v !== null && v !== undefined && String(v).trim() !== "";
+    }
+
+    function fetchSheet(sheetName) {
+      return new Promise((resolve, reject) => {
+        Papa.parse(gvizCsvUrl(sheetName), {
+          download: true,
+          header: true,
+          skipEmptyLines: true,
+          complete: (res) => resolve(res.data || []),
+          error: (err) => reject(err)
+        });
+      });
+    }
+
+    async function init() {
+      try {
+        setupRoleUI();
+        const promises = [fetchSheet("ASD_Live_Feed")];
+        if (role === "ADMIN" || role === "DEALER") {
+          promises.push(fetchSheet("Vahan ICE"), fetchSheet("Vahan EV"));
+        }
+        const results = await Promise.all(promises);
+        retailData = results[0] || [];
+        if (role === "ADMIN" || role === "DEALER") {
+          vahanIceData = results[1] || [];
+          vahanEvData = results[2] || [];
+        }
+
+        document.getElementById("loader").classList.add("hidden");
+        populateRetailFilters();
+        renderRetail();
+
+        if (role === "ADMIN" || role === "DEALER") {
+          initVahanFilters();
+          renderVahan();
+          if (paramTab && paramTab.toLowerCase() === "vahan") {
+            switchTab("vahan");
+          } else {
+            document.getElementById("retailSection").classList.remove("hidden");
+          }
+        } else {
+          document.getElementById("retailSection").classList.remove("hidden");
+        }
+      } catch (e) {
+        document.getElementById("loader").innerText =
+          "Error loading live Google Sheet data. Ensure the sheet is shared with 'Anyone with the link can view'.";
+        console.error(e);
+      }
+    }
+
+    function setupRoleUI() {
+      const badge = document.getElementById("roleBadge");
+      const title = document.getElementById("pageTitle");
+      const sub = document.getElementById("pageSubtitle");
+      const vahanBtn = document.getElementById("vahanTabBtn");
+
+      if (role === "ASD") {
+        badge.innerText = `ASD VIEW (${paramAsd})`;
+        title.innerText = `ASD Retail Performance Portal — ${paramAsd}`;
+        sub.innerText = "Bajaj Auto FY 2026-27 Daily Retail & Inventory Tracker";
+        vahanBtn.classList.add("hidden");
+        document.getElementById("dealerFilterWrap").classList.add("hidden");
+      } else if (role === "DEALER") {
+        badge.innerText = `MAIN DEALER VIEW (${paramDealer})`;
+        title.innerText = `Main Dealer Network & Vahan Portal — ${paramDealer}`;
+        sub.innerText = "Daily ASD Retail Rollup + Vahan ICE & EV Market Share Analytics";
+        vahanBtn.classList.remove("hidden");
+        document.getElementById("dealerFilterWrap").classList.add("hidden");
+      } else {
+        badge.innerText = "ADMIN VIEW (FULL NETWORK)";
+        title.innerText = "Bajaj Auto — Uttarakhand Network & Vahan Admin Dashboard";
+        sub.innerText = "Full Network Retail Rollup + Territory Vahan ICE & EV Market Share";
+        vahanBtn.classList.remove("hidden");
+      }
+    }
+
+    function switchTab(tab) {
+      if (role === "ASD" && tab === "vahan") return;
+      document.querySelectorAll(".tab-btn").forEach((b) => {
+        b.classList.toggle("active", b.dataset.tab === tab);
+      });
+      document.getElementById("retailSection").classList.toggle("hidden", tab !== "retail");
+      document.getElementById("vahanSection").classList.toggle("hidden", tab !== "vahan");
+    }
+
+    function populateRetailFilters() {
+      const dealers = [...new Set(retailData.map((r) => r["Main Dealer"]).filter(Boolean))];
+      const sel = document.getElementById("retailDealerFilter");
+      dealers.forEach((d) => {
+        const opt = document.createElement("option");
+        opt.value = d;
+        opt.innerText = d;
+        sel.appendChild(opt);
+      });
+    }
+
+    function renderRetail() {
+      const selectedDealer = document.getElementById("retailDealerFilter").value;
+      const query = document.getElementById("retailSearch").value.trim().toLowerCase();
+
+      const filtered = retailData.filter((r) => {
+        const code = String(r["ASD Code"] || "").trim();
+        const mainD = String(r["Main Dealer"] || "").trim();
+        if (!code) return false;
+
+        if (role === "ASD") {
+          return code.toUpperCase() === String(paramAsd).trim().toUpperCase();
+        }
+        if (role === "DEALER") {
+          if (!mainD.includes(String(paramDealer).trim())) return false;
+        } else if (selectedDealer !== "ALL") {
+          if (mainD !== selectedDealer) return false;
+        }
+
+        if (query) {
+          const hay = `${code} ${r["ASD Name"]} ${r["Town"]} ${mainD}`.toLowerCase();
+          if (!hay.includes(query)) return false;
+        }
+        return true;
+      });
+
+      let totTarget = 0, totLy = 0, totTy = 0, totYtdLy = 0, totYtdTy = 0, totStock = 0;
+      filtered.forEach((r) => {
+        totTarget += parseNum(r["Target"]);
+        totLy += parseNum(r["LY_Total"]);
+        totTy += parseNum(r["TY_Total"]);
+        totYtdLy += parseNum(r["YTD_LY_Total"]);
+        totYtdTy += parseNum(r["YTD_TY_Total"]);
+        totStock += parseNum(r["Stock"]);
+      });
+
+      const ach = totTarget > 0 ? ((totTy / totTarget) * 100).toFixed(1) : "0.0";
+      const gr = totLy > 0 ? (((totTy - totLy) / totLy) * 100).toFixed(1) : "0.0";
+      const ytdGr = totYtdLy > 0 ? (((totYtdTy - totYtdLy) / totYtdLy) * 100).toFixed(1) : "0.0";
+
+      document.getElementById("retailKpis").innerHTML = `
+        <div class="card">
+          <div class="kpi-label">MTD Target</div>
+          <div class="kpi-value">${totTarget.toLocaleString()}</div>
+          <div class="kpi-sub">${filtered.length} Active Outlets</div>
+        </div>
+        <div class="card">
+          <div class="kpi-label">TY MTD Retail</div>
+          <div class="kpi-value">${totTy.toLocaleString()}</div>
+          <div class="kpi-sub">vs ${totLy.toLocaleString()} LY MTD</div>
+        </div>
+        <div class="card">
+          <div class="kpi-label">Target Achievement</div>
+          <div class="kpi-value ${parseFloat(ach) >= 50 ? "pos" : "warn"}">${ach}%</div>
+          <div class="kpi-sub">MTD Run-rate</div>
+        </div>
+        <div class="card">
+          <div class="kpi-label">MTD YoY Growth</div>
+          <div class="kpi-value ${parseFloat(gr) >= 0 ? "pos" : "neg"}">${parseFloat(gr) >= 0 ? "+" : ""}${gr}%</div>
+          <div class="kpi-sub">YTD Growth: ${parseFloat(ytdGr) >= 0 ? "+" : ""}${ytdGr}%</div>
+        </div>
+        <div class="card">
+          <div class="kpi-label">Available Stock</div>
+          <div class="kpi-value">${totStock.toLocaleString()}</div>
+          <div class="kpi-sub">YTD Retail: ${totYtdTy.toLocaleString()}</div>
+        </div>
+      `;
+
+      document.getElementById("retailRowCount").innerText = `Showing ${filtered.length} outlets`;
+      const tbody = document.getElementById("retailTableBody");
+      tbody.innerHTML = filtered
+        .map((r) => {
+          const grVal = parseNum(r["Growth %"]);
+          const ytdVal = parseNum(r["YTD_Growth %"]);
+          return `
+            <tr>
+              <td><strong>${r["ASD Code"] || ""}</strong></td>
+              <td>${r["ASD Name"] || ""}</td>
+              <td>${r["Main Dealer"] || ""}</td>
+              <td>${r["Town"] || ""}</td>
+              <td class="num">${r["Target"] || 0}</td>
+              <td class="num">${r["LY_Total"] || 0}</td>
+              <td class="num"><strong>${r["TY_Total"] || 0}</strong></td>
+              <td class="num">${r["Achievement %"] || "0.0%"}</td>
+              <td class="num ${grVal >= 0 ? "pos" : "neg"}">${r["Growth %"] || "0.0%"}</td>
+              <td class="num">${r["YTD_LY_Total"] || 0}</td>
+              <td class="num">${r["YTD_TY_Total"] || 0}</td>
+              <td class="num ${ytdVal >= 0 ? "pos" : "neg"}">${r["YTD_Growth %"] || "0.0%"}</td>
+              <td class="num">${r["Stock"] || 0}</td>
+              <td>${r["Focus_Models"] || ""}</td>
+            </tr>
+          `;
+        })
+        .join("");
+    }
+
+    // ==================== VAHAN ANALYTICS (DEALER & ADMIN) ====================
+    function getVahanDataset() {
+      const cat = document.getElementById("vahanCategory").value;
+      const raw = cat === "ICE" ? vahanIceData : vahanEvData;
+      if (role === "DEALER" && paramDealer) {
+        return raw.filter((r) => String(r["Dealer_Code"] || "").trim() === String(paramDealer).trim());
+      }
+      return raw;
+    }
+
+    function initVahanFilters() {
+      onVahanCategoryChange();
+    }
+
+    function onVahanCategoryChange() {
+      const data = getVahanDataset();
+      const cat = document.getElementById("vahanCategory").value;
+
+      const cities = [...new Set(data.map((r) => String(r["City"] || "").trim()).filter(Boolean))].sort();
+      const citySel = document.getElementById("vahanCityFilter");
+      citySel.innerHTML = `<option value="ALL">All Cities (${cities.length})</option>` +
+        cities.map((c) => `<option value="${c}">${c}</option>`).join("");
+
+      const dealers = [...new Set(data.map((r) => String(r["Dealer_Code"] || "").trim()).filter(Boolean))].sort();
+      const dealerSel = document.getElementById("vahanDealerFilter");
+      dealerSel.innerHTML = (role === "ADMIN" ? `<option value="ALL">All Dealers (${dealers.length})</option>` : "") +
+        dealers.map((d) => `<option value="${d}">${d}</option>`).join("");
+
+      const segWrap = document.getElementById("vahanSegWrap");
+      const segSel = document.getElementById("vahanSubSegFilter");
+      if (cat === "ICE") {
+        segWrap.classList.remove("hidden");
+        const segs = [...new Set(data.map((r) => String(r["Segment"] || "").trim()).filter(Boolean))].sort();
+        segSel.innerHTML = `<option value="ALL">All Sub-Segments</option>` +
+          segs.map((s) => `<option value="${s}">${s}</option>`).join("");
+      } else {
+        segWrap.classList.add("hidden");
+      }
+
+      renderVahan();
+    }
+
+    function computeRowAvgMs(row, mode) {
+      const months = mode === "LATEST" ? ["Nov"] : MONTHS_YTD;
+      let sum = 0, cnt = 0;
+      months.forEach((m) => {
+        const col = `${m}_MS`;
+        if (hasVal(row[col])) {
+          sum += parseNum(row[col]);
+          cnt++;
+        }
+      });
+      return cnt > 0 ? sum / cnt : null;
+    }
+
+    function computeRowEvVol(row, mode) {
+      const months = mode === "LATEST" ? ["Nov"] : MONTHS_YTD;
+      let vol = 0;
+      months.forEach((m) => {
+        vol += parseNum(row[`${m}_VOL`]);
+      });
+      return vol;
+    }
+
+    function renderVahan() {
+      const cat = document.getElementById("vahanCategory").value;
+      const cityVal = document.getElementById("vahanCityFilter").value;
+      const dealerVal = document.getElementById("vahanDealerFilter").value;
+      const subSegVal = document.getElementById("vahanSubSegFilter").value;
+      const periodMode = document.getElementById("vahanPeriodMode").value;
+
+      const data = getVahanDataset().filter((r) => {
+        if (cityVal !== "ALL" && String(r["City"] || "").trim() !== cityVal) return false;
+        if (dealerVal && dealerVal !== "ALL" && String(r["Dealer_Code"] || "").trim() !== dealerVal) return false;
+        if (cat === "ICE" && subSegVal !== "ALL" && String(r["Segment"] || "").trim() !== subSegVal) return false;
+        return true;
+      });
+
+      // Aggregate by Cluster (City + Dealer_Code + Year + OEM) first so multiple models sum cleanly per OEM,
+      // then average across selected clusters.
+      const clusterOemYear = {};
+      data.forEach((r) => {
+        const key = `${r["City"]}|${r["Dealer_Code"]}|${r["Year"]}|${r["OEM"]}`;
+        if (!clusterOemYear[key]) {
+          clusterOemYear[key] = {
+            city: r["City"],
+            dealer: r["Dealer_Code"],
+            year: String(r["Year"] || "").trim(),
+            oem: String(r["OEM"] || "").trim(),
+            msSum: 0,
+            volSum: 0
+          };
+        }
+        const ms = computeRowAvgMs(r, periodMode);
+        if (ms !== null) clusterOemYear[key].msSum += ms;
+        if (cat === "EV") clusterOemYear[key].volSum += computeRowEvVol(r, periodMode);
+      });
+
+      const oemStats = {};
+      Object.values(clusterOemYear).forEach((item) => {
+        if (!oemStats[item.oem]) {
+          oemStats[item.oem] = {
+            oem: item.oem,
+            fy24: [],
+            fy25: [],
+            fy26: [],
+            vol26: 0
+          };
+        }
+        if (item.year === "FY 24-25") oemStats[item.oem].fy24.push(item.msSum);
+        if (item.year === "FY 25-26") oemStats[item.oem].fy25.push(item.msSum);
+        if (item.year === "FY 26-27") {
+          oemStats[item.oem].fy26.push(item.msSum);
+          oemStats[item.oem].vol26 += item.volSum;
+        }
+      });
+
+      const avg = (arr) => (arr.length ? arr.reduce((a, b) => a + b, 0) / arr.length : 0);
+
+      const oemList = Object.values(oemStats)
+        .map((o) => {
+          const ms24 = avg(o.fy24) * 100;
+          const ms25 = avg(o.fy25) * 100;
+          const ms26 = avg(o.fy26) * 100;
+          return {
+            oem: o.oem,
+            ms24,
+            ms25,
+            ms26,
+            diff: ms26 - ms25,
+            vol26: o.vol26
+          };
+        })
+        .sort((a, b) => b.ms26 - a.ms26);
+
+      const balRow = oemList.find((o) => o.oem === "BAL") || { ms25: 0, ms26: 0, diff: 0, vol26: 0 };
+      const topComp = oemList.find((o) => o.oem !== "BAL") || { oem: "N/A", ms26: 0 };
+
+      document.getElementById("vahanKpis").innerHTML = `
+        <div class="card">
+          <div class="kpi-label">BAL Market Share (FY 26-27)</div>
+          <div class="kpi-value">${balRow.ms26.toFixed(1)}%</div>
+          <div class="kpi-sub">${periodMode === "YTD" ? "Apr–Nov YTD Avg" : "Nov 2026"}</div>
+        </div>
+        <div class="card">
+          <div class="kpi-label">BAL MS vs FY 25-26</div>
+          <div class="kpi-value ${balRow.diff >= 0 ? "pos" : "neg"}">${balRow.diff >= 0 ? "+" : ""}${balRow.diff.toFixed(2)}%</div>
+          <div class="kpi-sub">FY 25-26 Base: ${balRow.ms25.toFixed(1)}%</div>
+        </div>
+        <div class="card">
+          <div class="kpi-label">Top Competitor (${topComp.oem})</div>
+          <div class="kpi-value">${topComp.ms26.toFixed(1)}%</div>
+          <div class="kpi-sub">Gap vs BAL: ${(balRow.ms26 - topComp.ms26).toFixed(1)}%</div>
+        </div>
+        <div class="card">
+          <div class="kpi-label">${cat === "EV" ? "BAL Chetak Vahan Vol" : "Active Scope"}</div>
+          <div class="kpi-value">${cat === "EV" ? balRow.vol26.toLocaleString() : (cityVal === "ALL" ? "All Territory" : cityVal)}</div>
+          <div class="kpi-sub">${cat === "EV" ? "Registered Units (FY 26-27)" : `Category: ${cat}`}</div>
+        </div>
+      `;
+
+      // Render OEM Table
+      document.getElementById("evVolColHeader").style.display = cat === "EV" ? "" : "none";
+      document.getElementById("vahanOemBody").innerHTML = oemList
+        .map((o) => {
+          const isBal = o.oem === "BAL";
+          return `
+            <tr>
+              <td><span class="pill-oem ${isBal ? "pill-bal" : ""}">${o.oem}</span></td>
+              <td class="num">${o.ms24 > 0 ? o.ms24.toFixed(2) + "%" : "—"}</td>
+              <td class="num">${o.ms25.toFixed(2)}%</td>
+              <td class="num"><strong>${o.ms26.toFixed(2)}%</strong></td>
+              <td class="num ${o.diff >= 0 ? "pos" : "neg"}">${o.diff >= 0 ? "+" : ""}${o.diff.toFixed(2)}%</td>
+              ${cat === "EV" ? `<td class="num">${o.vol26.toLocaleString()}</td>` : ""}
+            </tr>
+          `;
+        })
+        .join("");
+
+      renderOemChart(oemList.slice(0, 7));
+
+      // Model-Level Breakdown
+      const modelMap = {};
+      data.forEach((r) => {
+        const yr = String(r["Year"] || "").trim();
+        if (yr !== "FY 26-27" && yr !== "FY 25-26") return;
+        const mKey = `${r["OEM"]}|${r["Segment"]}|${r["Model"]}`;
+        if (!modelMap[mKey]) {
+          modelMap[mKey] = {
+            oem: r["OEM"],
+            seg: r["Segment"],
+            model: r["Model"],
+            months26: { Apr: [], May: [], Jun: [], Jul: [], Aug: [], Sep: [], Oct: [], Nov: [] },
+            ytd26: [],
+            ytd25: []
+          };
+        }
+        if (yr === "FY 26-27") {
+          MONTHS_YTD.forEach((m) => {
+            if (hasVal(r[`${m}_MS`])) {
+              modelMap[mKey].months26[m].push(parseNum(r[`${m}_MS`]) * 100);
+            }
+          });
+          const rowAvg = computeRowAvgMs(r, periodMode);
+          if (rowAvg !== null) modelMap[mKey].ytd26.push(rowAvg * 100);
+        } else if (yr === "FY 25-26") {
+          const rowAvg = computeRowAvgMs(r, periodMode);
+          if (rowAvg !== null) modelMap[mKey].ytd25.push(rowAvg * 100);
+        }
+      });
+
+      const modelRows = Object.values(modelMap)
+        .map((m) => {
+          const avg26 = avg(m.ytd26);
+          const avg25 = avg(m.ytd25);
+          return {
+            ...m,
+            avg26,
+            avg25,
+            diff: avg26 - avg25
+          };
+        })
+        .sort((a, b) => {
+          if (a.oem === "BAL" && b.oem !== "BAL") return -1;
+          if (a.oem !== "BAL" && b.oem === "BAL") return 1;
+          return b.avg26 - a.avg26;
+        });
+
+      document.getElementById("vahanModelBody").innerHTML = modelRows
+        .map((m) => {
+          const mCells = MONTHS_YTD.map((mo) => {
+            const arr = m.months26[mo];
+            return `<td class="num">${arr.length ? avg(arr).toFixed(1) + "%" : "—"}</td>`;
+          }).join("");
+          return `
+            <tr>
+              <td><span class="pill-oem ${m.oem === "BAL" ? "pill-bal" : ""}">${m.oem}</span></td>
+              <td>${m.seg || ""}</td>
+              <td><strong>${m.model || ""}</strong></td>
+              ${mCells}
+              <td class="num"><strong>${m.avg26.toFixed(2)}%</strong></td>
+              <td class="num">${m.avg25.toFixed(2)}%</td>
+              <td class="num ${m.diff >= 0 ? "pos" : "neg"}">${m.diff >= 0 ? "+" : ""}${m.diff.toFixed(2)}%</td>
+            </tr>
+          `;
+        })
+        .join("");
+
+      renderModelTrendChart(modelRows.filter((m) => m.oem === "BAL").slice(0, 6));
+    }
+
+    function renderOemChart(topOems) {
+      const ctx = document.getElementById("oemShareChart").getContext("2d");
+      if (oemChartInstance) oemChartInstance.destroy();
+      oemChartInstance = new Chart(ctx, {
+        type: "bar",
+        data: {
+          labels: topOems.map((o) => o.oem),
+          datasets: [
+            {
+              label: "FY 25-26 MS (%)",
+              data: topOems.map((o) => Number(o.ms25.toFixed(2))),
+              backgroundColor: "rgba(148, 163, 184, 0.55)",
+              borderRadius: 5
+            },
+            {
+              label: "FY 26-27 MS (%)",
+              data: topOems.map((o) => Number(o.ms26.toFixed(2))),
+              backgroundColor: topOems.map((o) => (o.oem === "BAL" ? "#3b82f6" : "#06b6d4")),
+              borderRadius: 5
+            }
+          ]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          plugins: { legend: { labels: { color: "#cbd5e1" } } },
+          scales: {
+            x: { ticks: { color: "#94a3b8" }, grid: { color: "rgba(51,65,85,0.3)" } },
+            y: { ticks: { color: "#94a3b8", callback: (v) => v + "%" }, grid: { color: "rgba(51,65,85,0.3)" } }
+          }
+        }
+      });
+    }
+
+    function renderModelTrendChart(balModels) {
+      const ctx = document.getElementById("modelTrendChart").getContext("2d");
+      if (modelChartInstance) modelChartInstance.destroy();
+      const palette = ["#3b82f6", "#10b981", "#f59e0b", "#06b6d4", "#a855f7", "#f43f5e"];
+      const avg = (arr) => (arr.length ? Number((arr.reduce((a, b) => a + b, 0) / arr.length).toFixed(2)) : null);
+
+      modelChartInstance = new Chart(ctx, {
+        type: "line",
+        data: {
+          labels: MONTHS_YTD,
+          datasets: balModels.map((m, i) => ({
+            label: m.model,
+            data: MONTHS_YTD.map((mo) => avg(m.months26[mo])),
+            borderColor: palette[i % palette.length],
+            backgroundColor: palette[i % palette.length],
+            tension: 0.3,
+            spanGaps: true
+          }))
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          plugins: { legend: { labels: { color: "#cbd5e1" } } },
+          scales: {
+            x: { ticks: { color: "#94a3b8" }, grid: { color: "rgba(51,65,85,0.3)" } },
+            y: { ticks: { color: "#94a3b8", callback: (v) => v + "%" }, grid: { color: "rgba(51,65,85,0.3)" } }
+          }
+        }
+      });
+    }
+
+    init();
+  </script>
+</body>
+</html>
